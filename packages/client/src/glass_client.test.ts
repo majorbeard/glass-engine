@@ -33,6 +33,19 @@ describe("connect", () => {
     client.disconnect();
   });
 
+  // Otherwise the browser gathers for every line apart: many times the
+  // requests to a relay, which limits them.
+  it("gathers for one transport, whatever the lines", async () => {
+    const client = new GlassClient({ link: URL, reconnect: false });
+    void client.connect();
+    const ws = FakeWebSocket.last();
+    ws.open();
+    ws.receive(hello());
+    await flush();
+    expect(FakePeerConnection.last().config.bundlePolicy).toBe("max-bundle");
+    client.disconnect();
+  });
+
   it("keeps the application's own ICE servers over the engine's", async () => {
     const own = [{ urls: "stun:own.example:3478" }];
     const client = new GlassClient({ link: URL, reconnect: false, iceServers: own });

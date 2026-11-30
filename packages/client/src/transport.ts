@@ -41,6 +41,10 @@ export function initPeerConnection(c: ClientCore, onConnectedThisAttempt: () => 
   if (c.pc) return;
   const pc = new RTCPeerConnection({
     iceServers: c.iceServersGiven ? c.iceServers : (c.serverIceServers ?? c.iceServers),
+    // Glass carries every line on one transport. Without this the browser
+    // gathers for each line apart until the answer, and a relay's request
+    // limit drops some of it, which delays the relay path.
+    bundlePolicy: "max-bundle",
     ...(c.iceTransportPolicy
       ? { iceTransportPolicy: c.iceTransportPolicy }
       : {}),
