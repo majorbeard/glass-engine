@@ -335,9 +335,12 @@ function addToSource(c: ClientCore, sourceId: string, track: MediaStreamTrack): 
 const START_VIDEO = 3;
 const START_AUDIO = 3;
 
+// Audio first: the connection's first line carries its transport, and Glass
+// rejects a video line whose codec it can't use. With max-bundle, the browser
+// refuses an answer that rejects the first line, so nothing would connect.
 function addReceiveLines(pc: RTCPeerConnection, video: number, audio: number): void {
-  for (let i = 0; i < video; i++) pc.addTransceiver("video", { direction: "recvonly" });
   for (let i = 0; i < audio; i++) pc.addTransceiver("audio", { direction: "recvonly" });
+  for (let i = 0; i < video; i++) pc.addTransceiver("video", { direction: "recvonly" });
 }
 
 // offer makes and sends an offer, after any offer before it: on hello, when
@@ -433,7 +436,10 @@ function onHello(c: ClientCore, pc: RTCPeerConnection, signal: any): void {
   }
   c.emit("hello", c._connectionId ?? "", c._owner);
   if (c._owner) c.emit("membersChanged", handoff.members(c));
+  // A connection that only publishes gets one spare audio line, so that a
+  // camera is never its first line.
   if (c._rights?.watch !== "none") addReceiveLines(pc, START_VIDEO, START_AUDIO);
+  else addReceiveLines(pc, 0, 1);
   // The microphone a hosted browser takes from its member: a silent
   // placeholder, published as this member's microphone, that grantMicAccess()
   // replaces with the real one. Only where a browser is there to take it.

@@ -58,7 +58,10 @@ The messages are in [the protocol](../protocol.md#signaling).
    connection's id and what its link may do.
 2. Add a send-only transceiver for each track you publish (with simulcast,
    with its encodings, below), make an offer and set it as the local
-   description.
+   description. With `bundlePolicy: "max-bundle"`, put an audio line first:
+   your microphone, or a spare receive-only one if you publish only a
+   picture. Glass rejects a picture whose codec it can't use, and if that is
+   the first line, the browser refuses the whole answer and nothing connects.
 3. For each send-only line, send
    `{"type": "publish", "mid": "<its mid>", "kind": "camera" | "microphone" | "screen" | "device"}`
    **before** the offer that carries it. Glass takes a line as a source only
@@ -68,8 +71,10 @@ The messages are in [the protocol](../protocol.md#signaling).
 5. A line Glass takes becomes a source: every member who may watch it gets
    `source_added`. A line it does not take is answered `inactive`, and you get
    `publish_refused {mid, reason}`: `invalid` (no mid, or an unknown kind),
-   `not_allowed` (the link may not publish that kind) or `codec_mismatch` (no
-   codec the session can send on).
+   `not_allowed` (the link may not publish that kind), `codec_mismatch` (no
+   codec the session can send on) or `negotiation_failed` (Glass could not
+   answer an offer, and takes no more on this connection; see
+   [the protocol](../protocol.md)).
 6. To stop publishing a track, send `{"type": "unpublish", "mid": …}`: its
    source ends for everyone.
 
@@ -194,8 +199,8 @@ browsers do:
   joining for one that has sent nothing yet, and live again on its next
   packet. Glass never disconnects a publisher for being quiet.
 - **A connection that never comes up** is told so: an `error` with code
-  `not_connected` 20 s after the answer, usually the wrong codec or no
-  network path to Glass (its UDP port, NAT, TURN). The socket stays open: the
+  `not_connected` 20 s after the answer, usually because it has no network
+  path to Glass (its UDP port, NAT, TURN). The socket stays open: the
   client may restart ICE or leave.
 
 ## Disconnecting and reconnecting

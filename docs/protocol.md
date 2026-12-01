@@ -429,13 +429,15 @@ carry more fields (`floor_taken`'s `holder`).
 | `recording_limit` | 503 | Too many recordings already run. |
 | `disk_low` | 507 | Too little free disk where recordings are kept. |
 
-Three codes arrive only in signaling's `error` message:
+Five codes arrive only in signaling's `error` message:
 
 | `code` | Meaning |
 |---|---|
 | `source_failed` | The connection's source stopped for good (its browser died); the session has ended. The socket closes next with `1011`. |
 | `session_not_resumable` | A reconnect found a session that cannot resume; it has ended. |
 | `not_connected` | The connection's WebRTC is not up 20 s after Glass's answer: its network may not reach the engine or its TURN server. The socket stays open; the client may restart ICE or leave. |
+| `codec_unsupported` | This client can't play a source's picture: its offer lists no line it can receive that codec on. Comes with `source` and `codec` (`h264`, `vp8` or `av1`), once for each source, and again on a new connection. Not an ending: that picture is left out, and everything else works. An offer with a line that takes the codec brings the pictures. |
+| `negotiation_failed` | Glass could not answer an offer. Sent once. What the connection carries goes on, but it takes no more offers: what that offer was to publish is refused (`publish_refused`), as is anything published after it. To recover, close the socket without `1000`, which would give your place up; wait for it to close; then join again with the same link, as after a drop. |
 
 ### WebSocket close codes
 
@@ -463,7 +465,11 @@ The WebSocket at a link's `url`. Every message is JSON with a `type`.
 2. The client adds its receive slots (three video and three audio, as
    `@glass/client` does, so a join usually needs no second round), a
    DataChannel, and any tracks it publishes (each announced with `publish`
-   first), and sends its `offer`.
+   first), and sends its `offer`. With `bundlePolicy: "max-bundle"`, as
+   `@glass/client` uses, an audio line must come first: Glass rejects a video
+   line whose codec it can't use, and a browser refuses the whole answer if
+   the first line is rejected. Glass also reads from the video lines whether
+   the client can play the session's codec (`codec_unsupported`).
 3. Glass answers (`answer`), and says which slot carries which source
    (`tracks`). ICE candidates go both ways (`ice-candidate`).
 4. When Glass has more to send than the client has slots, it says how many
@@ -511,7 +517,7 @@ A message that leaves out `source` is about the session's default source
 | `input_requested` | `source`, `connectionId` | Sent to the holders when a request can't be granted at once. |
 | `control_answer` | `action`, `outcome`, `source`, `reason?`, `connectionId?`, `id?` | The one answer to every control request. |
 | `member_joined`, `member_left` | `connectionId`, … | Owners only: a member came or went. |
-| `publish_refused` | `mid`, `reason` | A published track Glass did not take: `invalid`, `not_allowed` or `codec_mismatch`. |
+| `publish_refused` | `mid`, `reason` | A published track Glass did not take: `invalid`, `not_allowed`, `codec_mismatch`, or `negotiation_failed` (the connection takes no more offers). |
 | `layers_wanted` | `mid`, `rids` | A simulcast publisher: the layers to send now; turn the others off. |
 | `connection_quality` | `quality`, `score` | This connection's quality, `excellent`, `good`, `poor` or `lost` (score 0–100), on each change, at most every 5 s. |
 | `recording` | `active` | Whether the session is being recorded; on joining, then on every change. |
@@ -519,7 +525,7 @@ A message that leaves out `source` is about the session's default source
 | `timeline` | `source`, `event` | A recording's timeline event, as playback passes it. |
 | `new_tab_request` | `url` | The page tried to open a popup or tab; the client decides what to do. |
 | `clock_probe` | `id` | Clock calibration before the DataChannel opens; answer at once with `clock_probe_reply`. |
-| `error` | `error`, `code?` | A message about this connection. Final only for `source_failed` and `session_not_resumable` (don't reconnect after either). |
+| `error` | `error`, `code?` | A message about this connection. Final only for `source_failed` and `session_not_resumable` (don't reconnect after either). `codec_unsupported` also has `source` and `codec`. |
 
 A transport failure sends no `error`: the socket closes, and the client
 reconnects within the grace.

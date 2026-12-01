@@ -29,8 +29,76 @@ const SESSION_OVER_CODES = new Set(["source_failed", "session_not_resumable"]);
 // is; nothing else comes before it (protocol v3).
 const HELLO = "hello";
 
+// How long reconnect() waits for its old socket to close. Glass closes its
+// end once the old connection's place is held, and only then is the next one
+// taken as the same member's; on a dead path that never comes.
+const OLD_SOCKET_CLOSE_MS = 3000;
+
 // See GlassClient.connect.
-export async function connect(c: ClientCore): Promise<void> {
+export function connect(c: ClientCore): Promise<void> {
+  const connecting = connectLoop(c).finally(() => {
+    if (c.connecting === connecting) c.connecting = null;
+  });
+  c.connecting = connecting;
+  return connecting;
+}
+
+// See GlassClient.reconnect. It never makes a second connection beside one
+// being made: it waits for that one.
+export function reconnect(c: ClientCore): Promise<void> {
+  if (c.userClosed || c.ended) return Promise.reject(new Error("the client has closed: create a new one"));
+  if (!c.connecting && !c.recovery) {
+    if (!c.peerConnected) return Promise.reject(new Error("not connected: call connect() first"));
+    replaceConnection(c);
+  }
+  const under = (c.connecting ?? c.recovery)!;
+  return new Promise<void>((resolve, reject) => {
+    const failed = () => {
+      c.whenEnded.delete(failed);
+      reject(new Error("the client closed before it reconnected"));
+    };
+    // disconnect() clears the timers a retry waits on, so its promise may
+    // never settle: "closed" does.
+    c.whenEnded.add(failed);
+    under.then(
+      () => {
+        if (!c.whenEnded.delete(failed)) return;
+        if (c.peerConnected) resolve();
+        else reject(new Error("the client did not reconnect"));
+      },
+      (err) => {
+        if (c.whenEnded.delete(failed)) reject(err);
+      },
+    );
+  });
+}
+
+// replaceConnection gives up the connection, as if it had dropped, and starts
+// the reconnect loop once its socket has closed, whether or not automatic
+// reconnects are on.
+function replaceConnection(c: ClientCore): void {
+  c.supervising = true;
+  c.reconnectAttempt = 0;
+  c.peerConnected = false;
+  let start = () => {};
+  // Set before anything is emitted, for a reconnect() called by a listener.
+  c.recovery = new Promise<void>((resolve) => (start = resolve)).then(() => reconnectLoop(c));
+  const old = c.ws;
+  c.emit("disconnected");
+  if (c.userClosed) return start();
+  // Closes the socket with no code: a drop, not a deliberate leave.
+  teardownInternals(c);
+  if (!old || old.readyState === 3) return start();
+  const gaveUp = setTimeout(start, OLD_SOCKET_CLOSE_MS);
+  old.onclose = () => {
+    clearTimeout(gaveUp);
+    old.onclose = null;
+    start();
+  };
+}
+
+async function connectLoop(c: ClientCore): Promise<void> {
+  c.ended = false;
   c.userClosed = false;
   c.reconnectAttempt = 0;
   for (;;) {
@@ -150,6 +218,11 @@ export function establish(c: ClientCore): Promise<void> {
           // error is a report, and the session (or its reconnect) goes on.
           const reason: string = signal.error || "server reported an error";
           const code: string | undefined = typeof signal.code === "string" ? signal.code : undefined;
+          // Not an error: the connection goes on without one picture.
+          if (code === "codec_unsupported" && typeof signal.source === "string") {
+            c.emit("codecUnsupported", signal.source, String(signal.codec ?? ""));
+            return;
+          }
           if (code && SESSION_OVER_CODES.has(code)) {
             c.sessionGone = { reason, code: code as GlassCloseCode };
             c.serverTerminalError = c.sessionGone;
@@ -277,7 +350,7 @@ export function onTerminalDrop(c: ClientCore): void {
   if (c.supervising) return;
   c.supervising = true;
   c.reconnectAttempt = 0;
-  void reconnectLoop(c);
+  c.recovery = reconnectLoop(c);
 }
 
 export async function reconnectLoop(c: ClientCore): Promise<void> {
@@ -305,6 +378,7 @@ export async function reconnectLoop(c: ClientCore): Promise<void> {
     }
   } finally {
     c.supervising = false;
+    c.recovery = null;
   }
 }
 

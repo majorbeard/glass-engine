@@ -308,7 +308,12 @@ type GlassClientEventMap = {
     fileChooserOpened: [multiple: boolean, sourceId: string];
     fileChooserClosed: [sourceId: string];
     micAccessRequested: [origin: string, sourceId: string];
-    /** A report from Glass; `code` for programs when it has one (`encoder_failed`, `source_failed`, `not_connected`, …). */
+    codecUnsupported: [sourceId: string, codec: string];
+    /**
+     * A report from Glass; `code` for programs when it has one (`encoder_failed`, `source_failed`, `not_connected`, …).
+     * After `negotiation_failed`, what the connection carries goes on but nothing can be added to it, and what was
+     * being published is refused: call `reconnect()` for a new connection, then publish that again.
+     */
     error: [message: string, code?: string];
     connected: [];
     disconnected: [];
@@ -444,6 +449,7 @@ declare class GlassClient extends Emitter<GlassClientEventMap> {
     inputLatencyStats(): InputLatencyStats;
     isConnected(): boolean;
     getStats(): Promise<GlassStats | null>;
+    reconnect(): Promise<void>;
     disconnect(): void;
 }
 declare function createGlassClient(options: GlassClientOptions): GlassClient;

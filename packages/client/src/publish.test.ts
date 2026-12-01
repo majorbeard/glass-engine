@@ -42,6 +42,21 @@ describe("publish", () => {
     client.disconnect();
   });
 
+  // Glass rejects a camera whose codec it can't use, and nothing connects if
+  // the line it rejects is the first.
+  it.each(["none", "all"] as const)("never offers a camera as the first line (watch: %s)", async (watch) => {
+    const client = new GlassClient({ link: TEST_URL, reconnect: false });
+    client.publish(camera(), { kind: "camera" });
+    const done = client.connect();
+    const rights = { watch, publish: ["camera" as const], control: [], owner: false };
+    await handshake(FakeWebSocket.last(), hello({ owner: false, rights, sources: [] }), []);
+    await done;
+    const lines = FakePeerConnection.last().transceivers;
+    expect(lines[0]!.kind).toBe("audio");
+    expect(sendOnly(FakePeerConnection.last()).map((t) => t.kind)).toEqual(["video"]);
+    client.disconnect();
+  });
+
   it("publishes a track on a live connection with a fresh offer", async () => {
     const { client, ws, pc } = await connectedClient({}, publisher(), []);
     const offers = ws.sentOfType("offer").length;

@@ -201,6 +201,9 @@ export function useGlassSession(notify: Notify) {
   // The shown source is stalled: its publisher dropped or went silent. The
   // frozen last frame stays up.
   const [sourceStalled, setSourceStalled] = useState(false);
+  // The codec of each source whose picture this browser can't play, by
+  // source: the engine may say so before it announces the source.
+  const [unplayable, setUnplayable] = useState<Record<string, string>>({});
   // This connection's quality as Glass reports it: "poor" and "lost" are shown.
   const [linkQuality, setLinkQuality] = useState<"excellent" | "good" | "poor" | "lost" | null>(null);
   // Whether the session is being recorded (the "recording" event): the
@@ -387,6 +390,8 @@ export function useGlassSession(notify: Notify) {
       c.on("hello", (_id, owner) => {
         if (cancelled) return;
         setIsOwner(owner);
+        // Said again on each connection.
+        setUnplayable({});
         shown = shownSource(c!.sources());
         setSourceId(shown);
         setBrowserSession(c!.sources().some((x) => x.id === shown && x.kind === "browser"));
@@ -397,6 +402,16 @@ export function useGlassSession(notify: Notify) {
         shown = shownSource(c!.sources());
         setSourceId(shown);
         setBrowserSession(src.id === shown && src.kind === "browser");
+      });
+      const canPlay = (id: string) => setUnplayable(({ [id]: _, ...rest }) => rest);
+      c.on("codecUnsupported", (id, codec) => {
+        if (!cancelled) setUnplayable((u) => ({ ...u, [id]: codec }));
+      });
+      c.on("sourceRemoved", (id) => {
+        if (!cancelled) canPlay(id);
+      });
+      c.on("track", (id, stream) => {
+        if (!cancelled && stream.getVideoTracks().length > 0) canPlay(id);
       });
       c.on("sourceUpdated", (src) => {
         if (!cancelled && src.id === shown) setSourceStalled(src.state === "stalled");
@@ -662,6 +677,7 @@ export function useGlassSession(notify: Notify) {
     isOwner,
     connections,
     sourceStalled,
+    unplayableCodec: (sourceId && unplayable[sourceId]) || null,
     linkQuality,
     recording,
     playback,
