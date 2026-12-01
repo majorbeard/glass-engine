@@ -27,7 +27,8 @@ export interface GlassPublishOptions {
 
 export type GlassPublicationEvents = {
   // Glass did not take the track: `invalid`, `not_allowed` (the link may not
-  // publish this kind) or `codec_mismatch`. The publication has ended.
+  // publish this kind), `codec_mismatch`, or `negotiation_failed` (this
+  // connection can't be changed any more). The publication has ended.
   refused: [reason: string];
   // The layers Glass asks for now, by rid, simulcast only.
   layers: [rids: string[]];

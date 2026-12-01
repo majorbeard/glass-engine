@@ -46,6 +46,9 @@ function controlRefusal(reason?: string): string {
   }
 }
 
+const unplayableMessage = (codec: string) =>
+  `Your browser can't play this session's video (${codec === "h264" ? "H.264" : codec.toUpperCase()}).`;
+
 export function App() {
   // --- App-chrome state ---
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
@@ -339,7 +342,7 @@ export function App() {
           onNavigate={handleNavigate}
           isConnected={isConnected}
           isLoading={isLoading}
-          error={error}
+          error={error ?? (isConnected && session.unplayableCodec ? unplayableMessage(session.unplayableCodec) : null)}
           canNavigate={session.isOwner || !isConnected}
         />
       ) : (
@@ -403,6 +406,13 @@ export function App() {
                   ) : (
                     <CustomLoader />
                   )}
+                </div>
+              )}
+              {isConnected && session.unplayableCodec && (
+                <div class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none" role="status">
+                  <p class="max-w-md p-4 text-center bg-white/90 border border-slate-300 rounded-lg shadow text-slate-800 font-semibold">
+                    {unplayableMessage(session.unplayableCodec)}
+                  </p>
                 </div>
               )}
               {isConnected && session.playback && (

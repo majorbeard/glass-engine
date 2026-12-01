@@ -30,9 +30,16 @@ export class FakeWebSocket {
     this.sent.push(JSON.parse(msg));
   }
 
+  // Set to hold a close() until closeNow(), as a real socket's takes a moment.
+  static holdCloses = false;
   close(code?: number, reason?: string): void {
-    this.readyState = 3;
+    this.readyState = FakeWebSocket.holdCloses ? 2 : 3;
     this.closedWith = { code, reason };
+  }
+
+  closeNow(): void {
+    this.readyState = 3;
+    this.onclose?.({ code: 1005 });
   }
 
   // Server side.

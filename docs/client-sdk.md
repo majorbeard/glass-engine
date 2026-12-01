@@ -117,6 +117,7 @@ await client.connect();
 |---|---|
 | `connect()` | Connect; resolves once the WebRTC connection is up. |
 | `disconnect()` | Leave deliberately (close code 1000): not resumed, and this member's published sources end at once. It never ends the session; the session ends when its last member has left. |
+| `reconnect()` | Replace this connection with a new one, when your app decides to (after `negotiation_failed`, for example). It recovers as from a drop, below, even with `reconnect: false`: your listeners, `connectionId` and what is still published are kept, and the session stays open even for its only member. Sound and pictures stop until it is connected, then arrive as new `track` events. While a connection is already being made, it waits for that one. Resolves once connected; rejects before `connect()`, once the client has closed, or if it closes first. |
 | `isConnected()`, `getStats()`, `connectionQuality()` | Current state. |
 | `connectionId()`, `isOwner()`, `rights()` | Who this connection is and what its link may do (`rights()` also lists sources the owner denied it). |
 
@@ -127,7 +128,7 @@ await client.connect();
 | `reconnecting(attempt, maxAttempts)` | A retry is scheduled. |
 | `refused(reason, code)` | Glass refused this attempt for now (a viewer limit, code `viewer_limit`). Not final: with reconnecting on, the client keeps trying. Show it. |
 | `closed(reason, code)` | Final. Branch on `code`: `session_not_found` (it doesn't exist or has ended), `link_expired`, `link_revoked`, `source_failed` or `session_not_resumable` (the session ended), `protocol_mismatch`, `connect_failed`, `connection_lost` (reconnecting off), `reconnect_exhausted`, `client_disconnected`. |
-| `error(message, code?)` | A message from Glass, or `answer_refused`: the browser refused the engine's answer (the reason is in `message`), so this connection can't come up. When it ends the session, `closed` follows. |
+| `error(message, code?)` | A message from Glass, or `answer_refused`: the browser refused the engine's answer (the reason is in `message`), so this connection can't come up. When it ends the session, `closed` follows. After `negotiation_failed`, see "When a connection can't be changed" below. |
 | `stats(stats)`, `connectionQuality(quality, score)` | Transport statistics; this connection's quality as Glass measures it (`excellent`, `good`, `poor`, `lost`). Show `poor` and `lost`. |
 | `recording(active)` | Whether the session is being recorded: on joining, then on every change. |
 
@@ -139,6 +140,15 @@ navigating away is a drop too: reconnecting with the same link within the
 grace gets the same member back. Keep the link in `sessionStorage` (per tab)
 for that; the reference viewer does.
 
+**When a connection can't be changed.** If Glass can't answer an offer, you get
+one `error` with the code `negotiation_failed`. What is already playing goes
+on, but nothing can be added to that connection: what was being published, and
+anything you publish after it, is `refused`. Call `reconnect()` when it suits
+your app (sound and pictures stop briefly), then publish again what was
+refused. Don't use `disconnect()` and `connect()` for this: `disconnect()` ends
+the client and removes its listeners, and the session ends if this was its last
+member.
+
 ### Sources
 
 | Method / event | |
@@ -147,6 +157,7 @@ for that; the reference viewer does.
 | `source(id)` | The source's handle (`GlassSource`), for everything below. |
 | `sourceAdded(source)`, `sourceUpdated(source)`, `sourceRemoved(id, reason)` | Sources come, change state (`live`, `stalled`), and go. |
 | `track(sourceId, stream)` | A source's media arrived, or changed: bind `stream` to a `<video>`. Also on `source(id).stream()`. |
+| `codecUnsupported(sourceId, codec)` | This browser can't play that source's picture (`codec` is `h264`, `vp8` or `av1`), so Glass leaves it out. Not an error: the connection, its sound and everything else go on. Once for each source, and again after a reconnect. It can arrive before that source's `sourceAdded`, so keep it by its id. What to do is your app's choice: show a message, or have your backend make a session in another codec. If a later line can play it, `track` follows. |
 
 Per-source events (`navigation`, `dialog`, `playback`, `downloadReady` and
 the rest) carry the source's id as their last argument.
@@ -179,7 +190,7 @@ returns a `GlassPublication`. See [Publishing](sources/producers.md).
 | `kind`, `track`, `mid()` | What it publishes, and its line in the connection. |
 | `stop()` | Unpublish: its source ends for everyone. |
 | `getStats()`, `getStatsReport()` | Bytes, packets, frames and size sent; or the browser's full sender statistics. |
-| `refused(reason)` event | Glass did not take it: `not_allowed` (the link may not publish that kind), `codec_mismatch`, `invalid`. |
+| `refused(reason)` event | Glass did not take it: `not_allowed` (the link may not publish that kind), `codec_mismatch`, `invalid`, or `negotiation_failed` (this connection can't be changed any more). The publication has ended. |
 | `layers(rids)` event | Simulcast: the layers Glass asked for. |
 | `silent` event | A microphone sending only silence, checked once as it is published. |
 

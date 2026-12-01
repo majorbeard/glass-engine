@@ -71,7 +71,7 @@ describe("connect", () => {
     const pc = FakePeerConnection.last();
     expect(ws.sentOfType("offer")).toEqual([{ type: "offer", sdp: "offer-sdp-1" }]);
     // Three receive lines of each kind, and the client's data channel.
-    expect(pc.transceivers.filter((t) => t.direction === "recvonly").map((t) => t.kind)).toEqual(["video", "video", "video", "audio", "audio", "audio"]);
+    expect(pc.transceivers.filter((t) => t.direction === "recvonly").map((t) => t.kind)).toEqual(["audio", "audio", "audio", "video", "video", "video"]);
     expect(pc.createdChannels).toEqual(["glass-client"]);
     ws.receive({ type: "answer", sdp: "answer-sdp" });
     await flush();
@@ -86,14 +86,38 @@ describe("connect", () => {
     client.disconnect();
   });
 
-  it("opens no receive lines for a link that watches nothing", async () => {
+  it("opens only a spare audio line for a link that watches nothing", async () => {
     const client = new GlassClient({ link: URL, reconnect: false });
     void client.connect();
     const ws = FakeWebSocket.last();
     ws.open();
     ws.receive(hello({ owner: false, rights: { watch: "none", publish: ["camera"], control: [], owner: false }, sources: [] }));
     await flush();
-    expect(FakePeerConnection.last().transceivers.filter((t) => t.direction === "recvonly")).toEqual([]);
+    expect(FakePeerConnection.last().transceivers.map((t) => `${t.kind} ${t.direction}`)).toEqual(["audio recvonly"]);
+    client.disconnect();
+  });
+
+  it("reports a picture it can't play, and stays connected", async () => {
+    const { client, ws } = await connected();
+    const said: unknown[] = [];
+    client.on("codecUnsupported", (...a) => said.push(["codecUnsupported", ...a]));
+    for (const name of ["error", "closed", "disconnected", "reconnecting"] as const) client.on(name, () => said.push(name));
+    ws.receive({ type: "error", code: "codec_unsupported", error: "can't play H264", source: "cam1", codec: "h264" });
+    await flush();
+    expect(said).toEqual([["codecUnsupported", "cam1", "h264"]]);
+    expect(client.isConnected()).toBe(true);
+    client.disconnect();
+  });
+
+  it("reports a failed negotiation as an error, and stays connected", async () => {
+    const { client, ws } = await connected();
+    const said: unknown[] = [];
+    client.on("error", (...a) => said.push(a));
+    for (const name of ["closed", "disconnected", "reconnecting"] as const) client.on(name, () => said.push(name));
+    ws.receive({ type: "error", code: "negotiation_failed", error: "can't be changed any more" });
+    await flush();
+    expect(said).toEqual([["can't be changed any more", "negotiation_failed"]]);
+    expect(client.isConnected()).toBe(true);
     client.disconnect();
   });
 

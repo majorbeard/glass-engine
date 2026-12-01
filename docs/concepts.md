@@ -199,6 +199,8 @@ connection that ends without a deliberate close as **lost, not finished**:
   session's codec: H.264 by default, VP8 or AV1 where the operator enables
   them (`codec` when making a browser source; `GET /v1/info` lists what the
   host serves). A publisher sends what the session takes.
+  A browser that can't play that codec still joins: it gets everything but
+  the video, and the app is told (`codecUnsupported` in `@glass/client`).
 - Audio, when present, is an Opus track, again one per source.
 - Input and state messages travel on a WebRTC DataChannel; video never does.
 - Each viewer gets its own bandwidth estimate (Google Congestion Control), and

@@ -207,12 +207,21 @@ export class ClientCore {
   // See GlassClientOptions.repairWait and repair_wait.ts.
   readonly repairWait: boolean;
 
+  readonly emit: Emit;
+
   // Lifecycle state.
   userClosed = false;
   peerConnected = false;
   signalingConnected = false;
   reconnectAttempt = 0;
   supervising = false; // a background reconnect loop is running
+  // The first connect() while it runs, and the reconnect loop while it runs,
+  // for reconnect() to wait on. recovery never rejects.
+  connecting: Promise<void> | null = null;
+  recovery: Promise<void> | null = null;
+  // Set once "closed" has fired; each whenEnded is then called once.
+  ended = false;
+  whenEnded = new Set<() => void>();
   // Set when the server sends an explicit {"type":"error"} signaling message
   // (e.g. the backend's fatalSourceError path - a dead browser process, etc.)
   // right before closing the socket. That path is a deliberate clean Close,
@@ -256,8 +265,15 @@ export class ClientCore {
 
   constructor(
     options: GlassClientOptions,
-    readonly emit: Emit,
+    emit: Emit,
   ) {
+      this.emit = ((event: string, ...args: unknown[]) => {
+        if (event === "closed") this.ended = true;
+        (emit as (event: string, ...args: unknown[]) => void)(event, ...args);
+        if (event === "closed") {
+          for (const tell of [...this.whenEnded]) tell();
+        }
+      }) as Emit;
       this.link = options.link;
       this.engineOrigin = originOf(options.link);
       this.iceServers = options.iceServers ?? [

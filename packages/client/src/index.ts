@@ -198,7 +198,17 @@ export type GlassClientEventMap = {
   // for the answer: call grantMicAccess() or denyMicAccess() within 60 s, or
   // it is denied. origin is the page's own, for the prompt.
   micAccessRequested: [origin: string, sourceId: string];
-  /** A report from Glass; `code` for programs when it has one (`encoder_failed`, `source_failed`, `not_connected`, …). */
+  // This browser can't play a source's picture: its codec ("h264", "vp8" or
+  // "av1"), which Glass leaves out. Everything else of the connection works,
+  // so this is not an error. Once for each source, and again after a
+  // reconnect. What to do is the application's: say so, or make a session in
+  // another codec. If a later line can play it, its "track" event follows.
+  codecUnsupported: [sourceId: string, codec: string];
+  /**
+   * A report from Glass; `code` for programs when it has one (`encoder_failed`, `source_failed`, `not_connected`, …).
+   * After `negotiation_failed`, what the connection carries goes on but nothing can be added to it, and what was
+   * being published is refused: call `reconnect()` for a new connection, then publish that again.
+   */
   error: [message: string, code?: string];
   // The peer connection reached "connected" (initial connect or a reconnect).
   connected: [];
@@ -680,6 +690,21 @@ export class GlassClient extends Emitter<GlassClientEventMap> {
   }
 
   // --- Cleanup ---
+  // Replaces this connection with a new one, when the application decides to:
+  // after a `negotiation_failed` error, for example. It recovers as from a
+  // drop, with the same events ("disconnected", "reconnecting", "connected"),
+  // the same listeners and the same number of attempts, even with the
+  // `reconnect` option off. Glass takes it as the same member, so the session
+  // stays open for its only member too. Sound and pictures stop until it is
+  // connected, then come as new "track" events, and what is still published is
+  // published again; a publication that was refused has ended. While a
+  // connection is being made, it waits for that one. Resolves once connected.
+  // Rejects before connect(), once the client has closed, or if it closes
+  // first.
+  reconnect(): Promise<void> {
+    return lifecycle.reconnect(this.core);
+  }
+
   // Leaves the session for good: stops reconnecting and closes this
   // connection (a deliberate leave, so Glass holds nothing for it). The
   // session goes on for everyone else; ending it is DELETE, from your
