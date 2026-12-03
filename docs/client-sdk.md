@@ -115,7 +115,7 @@ await client.connect();
 
 | Method | |
 |---|---|
-| `connect()` | Connect; resolves once the WebRTC connection is up. |
+| `connect()` | Connect; resolves once the WebRTC connection is up. If the browser can't make its offer, it rejects at once with the browser's reason (`closed` with `connect_failed`). |
 | `disconnect()` | Leave deliberately (close code 1000): not resumed, and this member's published sources end at once. It never ends the session; the session ends when its last member has left. |
 | `reconnect()` | Replace this connection with a new one, when your app decides to (after `negotiation_failed`, for example). It recovers as from a drop, below, even with `reconnect: false`: your listeners, `connectionId` and what is still published are kept, and the session stays open even for its only member. Sound and pictures stop until it is connected, then arrive as new `track` events. While a connection is already being made, it waits for that one. Resolves once connected; rejects before `connect()`, once the client has closed, or if it closes first. |
 | `isConnected()`, `getStats()`, `connectionQuality()` | Current state. |
@@ -140,8 +140,8 @@ navigating away is a drop too: reconnecting with the same link within the
 grace gets the same member back. Keep the link in `sessionStorage` (per tab)
 for that; the reference viewer does.
 
-**When a connection can't be changed.** If Glass can't answer an offer, you get
-one `error` with the code `negotiation_failed`. What is already playing goes
+**When a connection can't be changed.** If Glass can't answer an offer, or the
+browser can't make one, you get one `error` with the code `negotiation_failed`. What is already playing goes
 on, but nothing can be added to that connection: what was being published, and
 anything you publish after it, is `refused`. Call `reconnect()` when it suits
 your app (sound and pictures stop briefly), then publish again what was
@@ -244,7 +244,7 @@ client.on("inputDropped", (drop) => {
 | `navigate(url)` | Owner only. |
 | `navigateBack()`, `navigateForward()`, `refresh()` | Whoever holds control. |
 | `mouseMove`, `mouseDown`, `mouseUp`, `scroll` | Coordinates in the page's CSS pixels. |
-| `dispatchKeyEvent(e)`, `dispatchTouch(type, points, gestureId)` | |
+| `dispatchKeyEvent(e)`, `dispatchTouch(type, points, gestureId)` | A key event's `ctrlKey`, `altKey`, `metaKey` and `shiftKey` hold their modifier for that key on every capture method, so `{key: "c", ctrlKey: true}` is Ctrl+C without a separate Control key event. Send Control's own key events too, as a keyboard does, when it is held across several keys. |
 | `setViewport(w, h)` | A resize; the first size is sent by the viewer (or `client.sendInitialViewport`). |
 | `copyText()`, `pasteText(text)` | |
 | `downloadUrl(guid)`, `uploadFiles(files)` | |

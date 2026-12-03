@@ -98,15 +98,9 @@ export class ClientCore {
   // dataChannel above; never sends anything back on it, receive side is
   // unused here on purpose - see setupDataChannel's absence for this one.
   fastDataChannel: RTCDataChannel | null = null;
-  // AudioInput - the sender created by
-  // attachMicPlaceholder's silent placeholder track, kept so
-  // grantMicAccess() can replaceTrack() the operator's real microphone
-  // onto it later. micPlaceholderCtx is the AudioContext generating the
-  // placeholder's silence, kept only so it can be closed (releases real
-  // OS audio resources) once a real track replaces it or the connection
-  // tears down.
+  // The sender of the microphone line attachMicLine makes, which
+  // grantMicAccess() puts the real microphone on.
   micSender: RTCRtpSender | null = null;
-  micPlaceholderCtx: AudioContext | null = null;
   // The operator's real microphone track from grantMicAccess(). It must be
   // stopped (stopMicTrack) on deny and teardown, or the device stays open
   // and the browser's mic indicator stays on.
@@ -118,6 +112,16 @@ export class ClientCore {
   mids = new Map<string, string>();
   pendingTracks = new Map<string, MediaStreamTrack>();
   negotiation: Promise<void> = Promise.resolve();
+  // While a connection is being made, ends that attempt at once (an offer
+  // the browser could not make); null once it is made or has failed.
+  failAttempt: ((err: Error) => void) | null = null;
+  // This connection could not make an offer, so it makes no more.
+  offerFailed = false;
+  // One offer at a time until its answer is applied: an offer asked for
+  // meanwhile is made once that answer is in, and carries every line. An
+  // answer to an older offer would otherwise meet a newer one and be refused.
+  awaitingAnswer = false;
+  offerAgain = false;
   // Whether the session takes a published picture as simulcast layers, from
   // hello; until then, assumed to.
   sessionSimulcast = true;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectedClient, FakePeerConnection, FakeWebSocket, installFakeAudioContext, installFakes } from "./testing/fakes";
+import { connectedClient, FakePeerConnection, FakeWebSocket, installFakes } from "./testing/fakes";
 
 // Regression tests: the real microphone track
 // from grantMicAccess() must be stopped on teardown, disconnect, deny, a
@@ -7,6 +7,13 @@ import { connectedClient, FakePeerConnection, FakeWebSocket, installFakeAudioCon
 
 function fakeMicTrack() {
   return { kind: "audio", readyState: "live", stop: vi.fn() };
+}
+
+// The microphone line: send-only audio, with no track until a grant.
+function micLine(pc: FakePeerConnection) {
+  const lines = pc.transceivers.filter((t) => t.kind === "audio" && t.direction === "sendonly");
+  expect(lines).toHaveLength(1);
+  return lines[0]!;
 }
 
 function stubGetUserMedia(track: ReturnType<typeof fakeMicTrack>) {
@@ -21,7 +28,6 @@ function stubGetUserMedia(track: ReturnType<typeof fakeMicTrack>) {
 describe("the real microphone track is released", () => {
   beforeEach(() => {
     installFakes();
-    installFakeAudioContext(); // the connection attaches its mic placeholder
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -55,7 +61,7 @@ describe("the real microphone track is released", () => {
     const track = fakeMicTrack();
     stubGetUserMedia(track);
     const { client, pc } = await connectedClient();
-    pc.senders[0]!.replaceTrack.mockRejectedValue(new Error("replaceTrack failed"));
+    micLine(pc).sender.replaceTrack.mockRejectedValue(new Error("replaceTrack failed"));
 
     await expect(client.grantMicAccess()).rejects.toThrow("replaceTrack failed");
 
@@ -89,7 +95,10 @@ describe("the real microphone track is released", () => {
     expect(first.stop).toHaveBeenCalledTimes(1);
     expect(second.stop).not.toHaveBeenCalled();
     expect(FakeWebSocket.last().sentOfType("mic_granted")).toHaveLength(2);
-    expect(FakePeerConnection.last().senders).toHaveLength(1);
+    // Both grants went onto the one line: no new one was made.
+    const line = micLine(FakePeerConnection.last());
+    expect(line.sender.replaceTrack).toHaveBeenNthCalledWith(1, first);
+    expect(line.sender.replaceTrack).toHaveBeenNthCalledWith(2, second);
     client.disconnect();
   });
 });

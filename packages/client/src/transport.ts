@@ -350,17 +350,68 @@ export function offer(c: ClientCore): void {
     .then(async () => {
       const pc = c.pc;
       if (!pc) return;
-      const o = await pc.createOffer();
-      await pc.setLocalDescription(o);
+      if (c.offerFailed) {
+        publish.refuseWaiting(c, NEGOTIATION_FAILED);
+        return;
+      }
+      if (c.awaitingAnswer) {
+        c.offerAgain = true;
+        return;
+      }
+      let o: RTCSessionDescriptionInit;
+      try {
+        o = await pc.createOffer();
+        await pc.setLocalDescription(o);
+      } catch (err) {
+        if (c.pc === pc) offerFailed(c, err);
+        return;
+      }
       // What this connection publishes is announced before the offer that
       // carries it: the microphone a hosted browser takes, and each track
       // published.
       const micLine = c.micSender && pc.getTransceivers().find((t) => t.sender === c.micSender);
       if (micLine?.mid) c.ws?.send(JSON.stringify({ type: "publish", mid: micLine.mid, kind: "microphone" }));
       publish.announce(c);
+      c.awaitingAnswer = true;
       c.ws?.send(JSON.stringify({ type: "offer", sdp: o.sdp || "" }));
     })
     .catch(() => undefined);
+}
+
+// offerFailed: the browser could not make or apply an offer. A connection
+// still being made ends at once with the reason. A live one goes on with what
+// it carries, says negotiation_failed as Glass does when it can't answer, and
+// offers nothing more: what waited for the offer, or comes later, is refused,
+// and reconnect() makes a new connection.
+function offerFailed(c: ClientCore, err: unknown): void {
+  const why = `the browser could not make an offer: ${err instanceof Error ? err.message : String(err)}`;
+  if (c.failAttempt) {
+    c.failAttempt(new Error(why));
+    return;
+  }
+  c.offerFailed = true;
+  c.emit("error", `${why}; what this connection carries goes on, and a new connection is needed to add anything`, NEGOTIATION_FAILED);
+  publish.refuseWaiting(c, NEGOTIATION_FAILED);
+}
+
+const NEGOTIATION_FAILED = "negotiation_failed";
+
+// answered ends the wait for an answer, taken or refused, and makes the offer
+// asked for meanwhile, if any.
+export function answered(c: ClientCore): void {
+  c.awaitingAnswer = false;
+  if (c.offerAgain) {
+    c.offerAgain = false;
+    offer(c);
+  }
+}
+
+// engineCannotAnswer is Glass's negotiation_failed: it took the last offer
+// and takes no more, so no answer is coming. What waits to be offered is
+// refused.
+export function engineCannotAnswer(c: ClientCore): void {
+  c.offerFailed = true;
+  answered(c);
 }
 
 // answerSdp is Glass's answer with the rate a published picture's congestion
@@ -440,10 +491,10 @@ function onHello(c: ClientCore, pc: RTCPeerConnection, signal: any): void {
   // camera is never its first line.
   if (c._rights?.watch !== "none") addReceiveLines(pc, START_VIDEO, START_AUDIO);
   else addReceiveLines(pc, 0, 1);
-  // The microphone a hosted browser takes from its member: a silent
-  // placeholder, published as this member's microphone, that grantMicAccess()
-  // replaces with the real one. Only where a browser is there to take it.
-  if ([...c.sources.values()].some((st) => st.info.kind === "browser")) mic.attachMicPlaceholder(c, pc, true);
+  // The microphone a hosted browser takes from its member, published as this
+  // member's microphone: a line that grantMicAccess() puts the real one on.
+  // Only where a browser is there to take it.
+  if ([...c.sources.values()].some((st) => st.info.kind === "browser")) mic.attachMicLine(c, pc);
   // What this client publishes, on the new connection.
   for (const pub of c.publications) publish.attach(c, pub);
   // Glass opens its data channels on the client's data section; this one makes it.
@@ -481,6 +532,8 @@ export async function handleSignal(c: ClientCore, signal: any): Promise<void> {
             // up, so say why rather than leave it reconnecting in silence.
             c.emit("error", `the browser refused the engine's answer: ${err instanceof Error ? err.message : String(err)}`, "answer_refused");
             return;
+          } finally {
+            if (c.pc === pc) answered(c);
           }
           await flushCandidates(c, pc);
         }).catch(() => undefined);

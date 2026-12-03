@@ -207,7 +207,8 @@ export type GlassClientEventMap = {
   /**
    * A report from Glass; `code` for programs when it has one (`encoder_failed`, `source_failed`, `not_connected`, …).
    * After `negotiation_failed`, what the connection carries goes on but nothing can be added to it, and what was
-   * being published is refused: call `reconnect()` for a new connection, then publish that again.
+   * being published is refused: call `reconnect()` for a new connection, then publish that again. It comes from
+   * Glass when Glass can't answer an offer, and from this client when the browser can't make one.
    */
   error: [message: string, code?: string];
   // The peer connection reached "connected" (initial connect or a reconnect).
