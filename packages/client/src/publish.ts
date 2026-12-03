@@ -225,6 +225,14 @@ export function onRefused(c: ClientCore, mid: string, reason: string): void {
   pub.notify("refused", reason);
 }
 
+// refuseWaiting refuses each publication that no offer has carried yet.
+export function refuseWaiting(c: ClientCore, reason: string): void {
+  for (const pub of c.publications.filter((p) => !p.announced)) {
+    drop(c, pub);
+    pub.notify("refused", reason);
+  }
+}
+
 export function unpublish(c: ClientCore, pub: GlassPublication): void {
   if (!c.publications.includes(pub)) return;
   const mid = pub.mid();

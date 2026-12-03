@@ -176,9 +176,19 @@ export function establish(c: ClientCore): Promise<void> {
     let settled = false;
     let signalingTimeout: ReturnType<typeof setTimeout> | null = null;
     let peerTimeout: ReturnType<typeof setTimeout> | null = null;
+    const fail = (err: Error) => {
+      if (settled) return;
+      settle(() => reject(err));
+      teardownInternals(c);
+    };
+    c.failAttempt = fail;
+    c.offerFailed = false;
+    c.awaitingAnswer = false;
+    c.offerAgain = false;
     const settle = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      if (c.failAttempt === fail) c.failAttempt = null;
       if (signalingTimeout !== null) c.clearTimeoutTracked(signalingTimeout);
       if (peerTimeout !== null) c.clearTimeoutTracked(peerTimeout);
       fn();
@@ -223,6 +233,8 @@ export function establish(c: ClientCore): Promise<void> {
             c.emit("codecUnsupported", signal.source, String(signal.codec ?? ""));
             return;
           }
+          // Glass took the last offer and takes no more: no answer is coming.
+          if (code === "negotiation_failed") transport.engineCannotAnswer(c);
           if (code && SESSION_OVER_CODES.has(code)) {
             c.sessionGone = { reason, code: code as GlassCloseCode };
             c.serverTerminalError = c.sessionGone;
@@ -441,6 +453,8 @@ export function teardownInternals(c: ClientCore): void {
   c.mids = new Map();
   c.pendingTracks = new Map();
   c.negotiation = Promise.resolve();
+  c.awaitingAnswer = false;
+  c.offerAgain = false;
 
   if (c.dataChannel) {
     try {
@@ -482,13 +496,6 @@ export function teardownInternals(c: ClientCore): void {
     c.pc.onicecandidate = null;
     c.pc.onconnectionstatechange = null;
     c.pc = null;
-  }
-  // AudioInput placeholder cleanup (see attachMicPlaceholder) - the
-  // AudioContext holds a real OS audio resource until explicitly
-  // closed; a reconnect's fresh pc gets its own fresh placeholder.
-  if (c.micPlaceholderCtx) {
-    void c.micPlaceholderCtx.close().catch(() => {});
-    c.micPlaceholderCtx = null;
   }
   c.micSender = null;
   mic.stopMicTrack(c);

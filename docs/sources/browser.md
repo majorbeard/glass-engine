@@ -68,9 +68,10 @@ curl -X POST -H "Authorization: Bearer $GLASS_API_TOKEN" \
 }
 ```
 
-Each browser source reserves a browser from a pool. Glass keeps a few warm
-(`GLASS_POOL_WARM_FLOOR`, default 2) and starts more on demand up to the
-session limit. A session that nobody connects to within 30 s is closed so it
+Each browser source gets a browser from a pool that no session has used, and
+the browser is closed when the session ends. Glass keeps a few warm
+(`GLASS_POOL_WARM_FLOOR`, default 2), starts more on demand up to the session
+limit, and goes back to the warm few after a burst. A session that nobody connects to within 30 s is closed so it
 can't hold a browser.
 
 A browser source's options: `url` (a page to open; checked before anything
@@ -268,9 +269,12 @@ a session created with `"inspect": true`. See
   users will open (`GLASS_EGRESS_FILTER=false` disables it).
 - **Chrome sandbox.** Chrome runs with its sandbox where the host allows it.
   See [deployment.md](../deployment.md#security-posture).
-- **Isolation between sessions.** Each session runs in its own browser
-  context (cookies, local storage, cache), which is wiped when the session
-  ends. Browser processes are reused across sessions; their storage is not.
+- **Isolation between sessions.** Each session gets a browser no session has
+  used, closed with everything it held when the session ends, and its own
+  egress proxy (no DNS lookups or connections shared with another session).
+  Within it, each site a page loads runs in its own renderer process (Chrome's
+  site isolation). `GLASS_BROWSER_REUSE=true` and `GLASS_SITE_ISOLATION=false`
+  turn these off; see [configuration.md](../configuration.md).
 
 ## Recording
 

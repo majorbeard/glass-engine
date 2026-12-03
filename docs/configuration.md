@@ -38,7 +38,7 @@ change between releases.
 |---|---|---|
 | `GLASS_SESSION_CAP` | the tier's limit | Lower the concurrent-session limit (each session type separately). Can't exceed the tier's limit. |
 | `GLASS_POOL_SIZE` | the session cap | Most browser processes. Lower it to cap browser sessions below the session cap. |
-| `GLASS_POOL_WARM_FLOOR` | `2` | Browsers started at boot and kept ready. `0` starts them on demand. |
+| `GLASS_POOL_WARM_FLOOR` | `2` | Browsers started at boot and kept ready. After a burst of sessions the pool goes back to this many: a browser whose session ends is replaced only while fewer are ready. Sessions that start together beyond it wait for a browser to start (a fraction of a second). `0` starts them on demand. |
 | `GLASS_HARD_CAP_CPU_THRESHOLD_PERCENT` | `85` | Host CPU percent above which new sessions are refused. `0` turns CPU admission off. See [sizing.md](sizing.md#admission-under-load). |
 | `GLASS_HARD_CAP_CPU_READMIT_PERCENT` | the threshold minus 10 | Host CPU percent below which admission resumes after it stopped. |
 | `GLASS_HARD_CAP_SAMPLE_INTERVAL_MS` | `3000` | How often host CPU is sampled for admission. |
@@ -110,7 +110,9 @@ Glass's own HTTPS, in place of a proxy of your own. See
 |---|---|---|
 | `GLASS_CAPTURE` | `auto` | How a session's picture is captured: `auto` (the first method that works on this host, checked at start), `nvidia`, `display-gpu`, `display` or `screencast`. See [sources/browser.md](sources/browser.md#how-the-picture-is-captured). |
 | `GLASS_CHROME_BIN` | found on `PATH`; in Docker `/usr/local/bin/chrome-headless-shell` | Chrome or `chrome-headless-shell` binary. In Docker, the two image paths (`chrome-headless-shell`, `chrome-full`) are downloaded from Google at start; any other path is used as it is and nothing is downloaded. Every capture method but `screencast` needs the full browser, so in Docker the headless shell is replaced by `chrome-full` for them. See [deployment.md](deployment.md#docker). |
-| `GLASS_EGRESS_FILTER` | `true` | Block browser connections to private networks. See [deployment.md](deployment.md#security-posture). |
+| `GLASS_EGRESS_FILTER` | `true` | Block browser connections to private networks. Each browser has a proxy of its own, so no session shares another's DNS lookups or connections. See [deployment.md](deployment.md#security-posture). |
+| `GLASS_BROWSER_REUSE` | `false` | `true` gives a browser back to the pool after its session, for the next one. Off, each session gets a browser no one has used, and a used one is closed with everything it held (its clipboard among them). See [deployment.md](deployment.md#security-posture). |
+| `GLASS_SITE_ISOLATION` | `true` | Chrome's site isolation, as Chrome ships: each site a page loads runs in its own renderer process. `false` turns it off to save memory on pages with frames from other sites (about 10 MB a frame), and lets those sites share a process. |
 | `GLASS_AUDIO_MODE` | off | `on` streams browser audio. |
 | `GLASS_STEALTH_MODE` | off | `true` injects a script into every page that hides automation signals from the page's own JavaScript: it removes `navigator.webdriver`, makes up `navigator.plugins`, `languages` and `permissions.query` answers, and reports a common GPU as the WebGL renderer. Off, the page's JavaScript sees Chrome as it is. It is no anti-bot measure: sites that check further still refuse. |
 | `GLASS_MIC_POOL_CHROME_BIN` | unset | Enables microphone-capable sessions. In Docker: `/usr/local/bin/chrome-full`. |

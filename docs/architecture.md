@@ -71,9 +71,11 @@ Chrome on its own display ──screen──► encoder process ──H.264/VP8/
   through Chrome's input events.
 - **Audio** (optional). Each browser plays into its own virtual sound device;
   Glass encodes it to Opus and shares it with every viewer.
-- **Isolation.** Browsers come from a pool and are reused, but each session
-  runs in its own browser context, wiped at the end. Outbound traffic goes
-  through a filtering proxy that blocks private networks.
+- **Isolation.** Each session gets a browser no session has used, from a pool
+  kept warm, and the browser is closed when the session ends; within it the
+  session has its own browser context, and each site its own renderer process
+  (Chrome's site isolation). Outbound traffic goes through a filtering proxy
+  of the browser's own that blocks private networks.
 - **Watchdogs.** A browser that stops responding is detected and its session
   closed cleanly with an `error` to the viewer, instead of freezing.
 

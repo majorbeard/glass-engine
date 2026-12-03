@@ -255,24 +255,6 @@ export async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
-// installFakeAudioContext lets GlassClient attach its silent mic
-// placeholder, so AudioInput paths (grantMicAccess) run for real.
-export function installFakeAudioContext(): void {
-  class FakeAudioContext {
-    createMediaStreamDestination() {
-      return { stream: { getAudioTracks: () => [{ kind: "audio" }] } };
-    }
-    createOscillator() {
-      return { connect: (n: unknown) => n, start() {} };
-    }
-    createGain() {
-      return { gain: { value: 1 }, connect: (n: unknown) => n };
-    }
-    async close() {}
-  }
-  vi.stubGlobal("AudioContext", FakeAudioContext);
-}
-
 export const TEST_URL = "ws://glass.test/v1/sessions/s1/connect?token=tok";
 
 // The session's one source in the default hello: a hosted browser.

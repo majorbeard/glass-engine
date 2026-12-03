@@ -849,7 +849,8 @@ rather than trusting your configuration:
 - **Egress filter** (on by default): browsers can't reach loopback, private or
   link-local addresses, including cloud metadata endpoints. Every connection a
   page makes is checked, not only navigations, and the resolved address is
-  pinned, which defeats DNS rebinding. Only disable it
+  pinned, which defeats DNS rebinding. Each browser has a proxy of its own,
+  so no session shares another's DNS lookups or connections. Only disable it
   (`GLASS_EGRESS_FILTER=false`) if sessions must reach internal services on
   purpose.
 - **Chrome sandbox.** On when the container runs with Glass's seccomp
@@ -859,12 +860,16 @@ rather than trusting your configuration:
   `GLASS_ALLOW_NO_SANDBOX=true`, which runs Chrome without it. Images before
   v0.1.93 ran Chrome without its sandbox in every container, while logging
   that it was active: upgrade, and add the profile.
-- **Threat model.** Each session has its own Chrome process while it runs and
-  its own storage, but Chrome processes are reused by later sessions. Chrome's
-  sandbox is what stops a compromised page from persisting into the next
-  session on that process, or reaching the host. That fits a deployment whose
-  users you trust, or a single operator. For untrusted users who must not
-  affect each other, run separate Glass instances (or containers) per trust
+- **Threat model.** Each session gets a Chrome process no session has used,
+  and the process is closed when the session ends, with everything it held
+  (its clipboard, its storage, a page that broke out of its renderer). Within
+  a session, each site a page loads runs in its own renderer process (Chrome's
+  site isolation). `GLASS_BROWSER_REUSE=true` hands a used browser to the next
+  session instead, and `GLASS_SITE_ISOLATION=false` turns site isolation off;
+  each weakens this. Sessions running at the same time still share one host
+  and container: Chrome's sandbox is what keeps a compromised page from
+  reaching them or the host. For untrusted users who must not affect each
+  other even then, run separate Glass instances (or containers) per trust
   boundary.
 - **Logs** contain no user content: no typed text, no clipboard, no page paths
   or queries (origins only), no file names, no tokens. Client IP addresses
