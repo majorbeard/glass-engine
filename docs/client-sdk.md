@@ -258,7 +258,7 @@ client.on("inputDropped", (drop) => {
 | `clipboardText(text)` | Answer to `copyText()`. |
 | `newTabRequested(url)` | The page tried to open a popup or tab. |
 | `downloadReady(filename, guid)`, `fileChooserOpened(multiple)`, `fileChooserClosed()` | File transfer. |
-| `micAccessRequested(origin)` | The page wants a microphone; answer with `client.grantMicAccess()` or `client.denyMicAccess()`. |
+| `micAccessRequested(origin)` | The page (`origin` is its top-level origin) wants a microphone; answer with `client.grantMicAccess()` or `client.denyMicAccess()`. |
 | `dialog(dialog)` | The page's dialog opened or closed. When `inPicture` is false, show it yourself. |
 | `consoleMessage(level, text)` | The page's console output. |
 
