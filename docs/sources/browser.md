@@ -229,7 +229,8 @@ never answers a dialog on its own.
 
 Start Glass with `GLASS_AUDIO_MODE=on` to stream the browser's sound. Each
 session then gets an Opus audio track, shared by all its viewers. With audio
-off, the session has no audio track.
+off, the session has no audio track. Each session's browser has its own sound server,
+so the track carries that browser's sound and nothing of another session's.
 
 ## Microphone
 
@@ -246,6 +247,14 @@ viewers:
    answer wins: `grantMicAccess()` captures the viewer's own microphone and
    sends it to the page; `denyMicAccess()` refuses. No answer within 60 s
    counts as a refusal.
+
+The browser itself enforces the answer: the page's origin is refused the
+microphone until a viewer grants it, so a page that bypasses the request
+gets nothing. The origin the viewers are shown is the page's top-level
+origin as the browser reports it, not one the page names. A grant holds for
+that origin for the rest of the session, as "allow" does in a desktop
+browser; another origin asks again, and a refusal stays a refusal. A page
+only ever sees its own session's microphone.
 
 ## Developer console
 
@@ -271,7 +280,9 @@ a session created with `"inspect": true`. See
   See [deployment.md](../deployment.md#security-posture).
 - **Isolation between sessions.** Each session gets a browser no session has
   used, closed with everything it held when the session ends, and its own
-  egress proxy (no DNS lookups or connections shared with another session).
+  egress proxy (no DNS lookups or connections shared with another session)
+  and its own sound server (no sound or microphone shared with another
+  session).
   Within it, each site a page loads runs in its own renderer process (Chrome's
   site isolation). `GLASS_BROWSER_REUSE=true` and `GLASS_SITE_ISOLATION=false`
   turn these off; see [configuration.md](../configuration.md).

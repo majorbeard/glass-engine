@@ -660,4 +660,6 @@ first to answer wins, and 60 s of silence is a refusal. To grant: capture
 the person's microphone, put it on the audio line already in the offer
 (`@glass/client` offers a silent placeholder on every connection to a
 browser session, so no renegotiation is needed), then send `mic_granted`.
-`mic_denied` refuses.
+`mic_denied` refuses. `origin` is the page's top-level origin as the browser
+reports it. A grant holds for that origin for the rest of the session; until
+then the browser refuses the page the microphone.
