@@ -246,7 +246,7 @@ client.on("inputDropped", (drop) => {
 | `mouseMove`, `mouseDown`, `mouseUp`, `scroll` | Coordinates in the page's CSS pixels. |
 | `dispatchKeyEvent(e)`, `dispatchTouch(type, points, gestureId)` | A key event's `ctrlKey`, `altKey`, `metaKey` and `shiftKey` hold their modifier for that key on every capture method, so `{key: "c", ctrlKey: true}` is Ctrl+C without a separate Control key event. Send Control's own key events too, as a keyboard does, when it is held across several keys. |
 | `setViewport(w, h)` | A resize; the first size is sent by the viewer (or `client.sendInitialViewport`). |
-| `copyText()`, `pasteText(text)` | |
+| `copyText()`, `pasteText(text)` | A paste is at most 60 KiB of UTF-8; a longer one fires `inputDropped` (`invalid`). |
 | `downloadUrl(guid)`, `uploadFiles(files)` | |
 | `dialog()`, `answerDialog(accept, text?)` | The page's open JavaScript dialog, or `null`; answer it. |
 

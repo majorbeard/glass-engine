@@ -13,8 +13,10 @@ There are three layers:
   Glass's answer, then the messages about the session's sources, members and
   control.
 - **The DataChannel**, once WebRTC is up: input from the client, and state
-  from Glass. Video and audio never travel over it: they are WebRTC media
-  tracks, negotiated in the same offer and answer.
+  from Glass. Its largest message is 256 KiB (`a=max-message-size:262144`,
+  as browsers advertise); a client must not send a larger one. Video and
+  audio never travel over it: they are WebRTC media tracks, negotiated in the
+  same offer and answer.
 
 **Coming from 0.1?** See [Migrating from 0.1](migrating-from-0.1.md): every
 change in version 3, with its replacement.
@@ -316,7 +318,10 @@ released after 5 s without API input.
 `202`; `400` for an unknown or invalid action; `400`
 `navigation_not_allowed` for a `navigate` the navigation rules refuse (a
 scheme other than http or https, loopback, a private or link-local address);
-`429` when rate limited.
+`429` when rate limited. Clicks, keys and pastes are queued and answered
+`202` once queued, but a key or paste the page would refuse is answered `400`
+(`bad_request`) first, with the reason in `error`: a key name over 1000
+bytes, or a paste over 60 KiB.
 
 ### Session tickets
 
@@ -620,7 +625,7 @@ that source's input.
 | `back`, `forward`, `refresh` | | Whoever holds the input (see above). |
 | `set_viewport` | `width, height` | A resize after `initial_viewport`. |
 | `copy_text` | | Answered with `ClipboardText`. |
-| `paste_text` | `text` | |
+| `paste_text` | `text` | At most 60 KiB (61,440 bytes) of UTF-8; a longer paste is dropped as `invalid`. |
 | `dialog_answer` | `accept`, `text?` | Answer the page's JavaScript dialog (`Dialog`). |
 | `playback` | `action`, `positionMs?` | A playback source's controls. |
 | `input_latency_report`, `clock_probe_reply`, `client_stats_report` | | Diagnostics, allowed for every connection. |
