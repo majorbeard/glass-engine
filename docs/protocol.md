@@ -369,6 +369,8 @@ the session started. The frame fields:
 | `framesDroppedForWindow` | dropped while more data was in flight than the path's congestion window allows |
 | `framesDroppedByDropper` | dropped to hold an encoder that runs over its target bitrate to it |
 | `framesPausedForQueue` | held back while a viewer's send queue would take over 2 s to leave |
+| `framesNotWanted` | held back while no viewer is sent the picture (each has paused it, can't play its codec, or is gone) and nothing records it |
+| `encoderIdle`, `encoderIdleMs` | whether the encoder is idle now for that reason, and its time idle in all, in milliseconds |
 | `encodedBytes`, `keyframesEncoded` | the encoder's whole output; every encoded frame is sent |
 | `targetBitrateBps` | the congestion controller's send-rate target, the lowest across the session's viewers; 0 with no estimate |
 
@@ -489,7 +491,7 @@ renegotiation.
 | `publish` | `mid`, `kind` | Announce a track before the offer that carries it: `camera`, `microphone`, `screen` or `device`. See [Publishing](sources/producers.md). |
 | `unpublish` | `mid` | Stop publishing that track; its source is removed for everyone. |
 | `producer_report` | `mid`, `uplinkKbps`, `layers: [{rid, active, width, height}]` | A simulcast publisher, about once a second: its uplink estimate and its layers. Answered with `layers_wanted`. |
-| `receive` | `source`, `paused` | Pause or resume this connection's picture of a source. Others go on receiving it. |
+| `receive` | `source`, `paused` | Pause or resume this connection's picture of a source. Others go on receiving it. When no connection is sent a hosted browser's picture and nothing records the session, its encoder idles; the picture comes back with a keyframe when one is sent it again. |
 | `navigate` | `url`, `source?` | Navigate a browser source. Owner only. |
 | `initial_viewport` | `width`, `height`, `isMobile?`, `userAgent?` | Sent once, right after connecting: the viewer's size, and whether to emulate a phone. |
 | `request_input`, `release_input` | `source?`, `id?` | Ask to hold a source's input, or give it up. See "Control". |
