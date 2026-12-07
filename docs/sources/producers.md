@@ -68,8 +68,10 @@ The messages are in [the protocol](../protocol.md#signaling).
    when it was announced.
 4. Send the offer. Glass answers (`answer`); trickle ICE candidates both
    ways.
-5. A line Glass takes becomes a source: every member who may watch it gets
-   `source_added`. A line it does not take is answered `inactive`, and you get
+5. A line Glass takes becomes a source once the offer that carries it is
+   answered: every member who may watch it gets `source_added`. A line it
+   does not take never becomes a source, so nobody is told of it; it is
+   answered `inactive`, and you get
    `publish_refused {mid, reason}`: `invalid` (no mid, or an unknown kind),
    `not_allowed` (the link may not publish that kind), `codec_mismatch` (no
    codec the session can send on) or `negotiation_failed` (Glass could not

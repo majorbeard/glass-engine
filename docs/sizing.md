@@ -16,7 +16,7 @@ news site, the CPU split was **Chrome 81%, encoder 15%, the Glass engine 4%**.
 
 | Resource | Budget per busy session |
 |---|---|
-| CPU | Varies with the page. A single session on a heavy page can use most of a core for Chrome, plus 0.3–0.8 of a core for the encoder. Static or idle pages use very little: a page that stops painting stops costing CPU. |
+| CPU | Varies with the page. A single session on a heavy page can use most of a core for Chrome, plus 0.3–0.8 of a core for the encoder. Static or idle pages use very little: a page that stops painting stops costing CPU. A session none of whose viewers is sent its picture (each has paused it) and that is not recording costs no encoder CPU. |
 | Memory | About 500 MB a session on an animated page with a display (the full Chrome and its display), about 300 MB with `GLASS_CAPTURE=screencast` (the headless browser). Measured as proportional set size, which counts shared pages once. Site isolation adds about 10 MB for each frame from another site a page holds (an ordinary page: little or nothing). Sound on (`GLASS_AUDIO_MODE=on`) adds about 5 MB a session for its own sound server. |
 | Shared memory (`--shm-size`) | About 200 MB. Chrome keeps scratch files there. |
 | Disk | Downloads and uploads are buffered on disk (up to 500 MB per file) and removed when the session ends. A page's download is canceled while it runs past 500 MB, or when under 512 MB is left where it is written (`/tmp` in the hardened run); a session keeps at most five downloads running or waiting to be saved, and five saved ones, each for 10 minutes. |
