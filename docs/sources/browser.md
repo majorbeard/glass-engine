@@ -176,22 +176,27 @@ Your backend can also send input to a session without a WebRTC connection:
 curl -X POST -H "Authorization: Bearer $GLASS_API_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"type": "mousedown", "data": {"x": 100, "y": 200}}' \
-  http://glass.example.com/v1/sessions/$ID/input
+  http://glass.example.com/v1/sessions/$ID/sources/$SOURCE/input
 ```
 
-It accepts the same `type` and `data` as the DataChannel input messages in
+`$SOURCE` is the browser's `id` from the session's `sources`. The endpoint
+accepts the same `type` and `data` as the DataChannel input messages in
 [protocol.md](../protocol.md#datachannel-input-client--glass) and answers
 `202`. It goes straight to the page, whoever has control, unless the body
 also has `"floor": true`: then it waits like one more person in control, up to
 `"wait"` ms (2000 by default, at most 10000) for whoever has the page to
 pause, and answers `409` (`floor_taken`) if they don't. `429` means too fast;
-a `navigate` to a refused address is `400` (`navigation_not_allowed`).
+a `navigate` to a refused address is `400` (`navigation_not_allowed`), and a
+paste over 60 KiB or a key name over 1000 bytes is `400` (`bad_request`),
+with the reason in `error`.
 
 ## Clipboard
 
 - `copyText()` asks Glass for the page's current text selection; it arrives
   as the `clipboardText` event.
-- `pasteText(text)` inserts text at the page's focus.
+- `pasteText(text)` inserts text at the page's focus, at most 60 KiB of
+  UTF-8. A longer paste is dropped, and `inputDropped` fires with code
+  `invalid`.
 
 Clipboard access always goes through these calls; the remote page never
 reads the viewer's clipboard directly.
