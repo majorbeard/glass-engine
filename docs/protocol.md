@@ -374,6 +374,7 @@ the session started. The frame fields:
 | `framesDroppedForWindow` | dropped while more data was in flight than the path's congestion window allows |
 | `framesDroppedByDropper` | dropped to hold an encoder that runs over its target bitrate to it |
 | `framesPausedForQueue` | held back while a viewer's send queue would take over 2 s to leave |
+| `framesSkippedByEncoder` | handed to the encoder and answered with no output: its own skipping to hold its bitrate, or a frame it dropped |
 | `framesNotWanted` | held back while no viewer is sent the picture (each has paused it, can't play its codec, or is gone) and nothing records it |
 | `encoderIdle`, `encoderIdleMs` | whether the encoder is idle now for that reason, and its time idle in all, in milliseconds |
 | `encodedBytes`, `keyframesEncoded` | the encoder's whole output; every encoded frame is sent |
