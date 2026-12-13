@@ -243,7 +243,7 @@ client.on("inputDropped", (drop) => {
 |---|---|
 | `navigate(url)` | Owner only. |
 | `navigateBack()`, `navigateForward()`, `refresh()` | Whoever holds control. |
-| `mouseMove`, `mouseDown`, `mouseUp`, `scroll` | Coordinates in the page's CSS pixels. |
+| `mouseMove`, `mouseDown`, `mouseUp`, `scroll` | Coordinates in the page's CSS pixels. Call them as often as the events come: moves are sent at most one per 16 ms, always ending on the last position, and the scroll deltas of each 16 ms are summed and sent reliably, so none is lost. |
 | `dispatchKeyEvent(e)`, `dispatchTouch(type, points, gestureId)` | A key event's `ctrlKey`, `altKey`, `metaKey` and `shiftKey` hold their modifier for that key on every capture method, so `{key: "c", ctrlKey: true}` is Ctrl+C without a separate Control key event. Send Control's own key events too, as a keyboard does, when it is held across several keys. |
 | `setViewport(w, h)` | A resize; the first size is sent by the viewer (or `client.sendInitialViewport`). |
 | `copyText()`, `pasteText(text)` | A paste is at most 60 KiB of UTF-8; a longer one fires `inputDropped` (`invalid`). |

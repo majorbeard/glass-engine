@@ -427,6 +427,11 @@ export function teardownInternals(c: ClientCore): void {
     c.mouseBatchTimer = null;
   }
   c.mouseEventQueue = [];
+  if (c.scrollTimer !== null) {
+    c.clearTimeoutTracked(c.scrollTimer);
+    c.scrollTimer = null;
+  }
+  c.scrollPending = null;
   if (c.statsTimer !== null) {
     clearInterval(c.statsTimer);
     c.statsTimer = null;

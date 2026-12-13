@@ -7,31 +7,27 @@ import { MOUSE_BATCH_INTERVAL_MS, MOUSE_BATCH_TOLERANCE_MS } from "./internal";
 import type { KeyEvent, MouseButton, TouchDispatchType, TouchPoint } from "./types";
 
 // See GlassClient.mouseMove.
+// Moves go on the unordered channel with no retransmits: a move is an
+// absolute position, so a lost one is replaced by the next, and on the
+// ordered channel one lost packet would hold every later input behind its
+// retransmit. At most one move is sent per 16 ms window; a move inside the
+// window waits for the window's end, so the last position of a pointer that
+// stops is always sent.
 export function mouseMove(c: ClientCore, src: string, x: number, y: number, dragging: boolean): void {
   if (!drops.allowed(c, src, "mousemove")) return;
-  if (dragging) {
-    // 60Hz cap; intermediate positions in the window are dropped, the next
-    // allowed send uses the freshest coordinates.
-    const now = Date.now();
-    if (now - c.lastMouseSendTime < MOUSE_BATCH_INTERVAL_MS - MOUSE_BATCH_TOLERANCE_MS) return;
-    // sendInputFast, not sendInput: real, live-found bug (2026-09-04) -
-    // mousemove/scroll were riding the ORDERED, reliable channel while
-    // touchmove already had the unordered/zero-retransmit
-    // "frames-input-fast" channel built and wired for exactly this
-    // purpose. The engine already coalesces moves and scrolls
-    // server-side (overwrite-latest-position / accumulate-delta),
-    // so they're fully tolerant of a dropped or reordered intermediate -
-    // the property that makes unreliable delivery safe here. On the
-    // ordered channel, one lost packet head-of-line-blocks every
-    // subsequent input (including the next mousedown) behind a full SCTP
-    // retransmit, for the highest-frequency input in the system.
-    transport.sendInputFast(c, "mousemove", { x, y, dragging: true }, src);
-    c.lastMouseSendTime = now;
-    return;
-  }
   // A pointer moving onto another source drops the moves queued for the
   // first, so neither gets the other's position.
   if (c.mouseEventQueue.length > 0 && c.mouseEventQueue[0]!.src !== src) c.mouseEventQueue = [];
+  if (dragging) {
+    // A drag's first move in a window goes at once.
+    const now = Date.now();
+    if (now - c.lastMouseSendTime >= MOUSE_BATCH_INTERVAL_MS - MOUSE_BATCH_TOLERANCE_MS) {
+      transport.sendInputFast(c, "mousemove", { x, y, dragging: true }, src);
+      c.lastMouseSendTime = now;
+      c.mouseEventQueue = [];
+      return;
+    }
+  }
   c.mouseEventQueue.push({ x, y, dragging, src });
   if (c.mouseEventQueue.length > 3) c.mouseEventQueue.shift();
   if (c.mouseBatchTimer === null) startMouseBatching(c);
@@ -59,26 +55,70 @@ export function startMouseBatching(c: ClientCore): void {
   }, MOUSE_BATCH_INTERVAL_MS);
 }
 
+// A button press or release carries its own position, so a move still
+// waiting for its window is dropped: sent after, it would land after the
+// press or release.
+function dropQueuedMoves(c: ClientCore): void {
+  c.mouseEventQueue = [];
+}
+
 // See GlassClient.mouseDown.
 export function mouseDown(c: ClientCore, src: string, x: number, y: number, button: MouseButton = "left", modifiers = 0, clickCount = 1): void {
   if (!drops.allowed(c, src, "mousedown")) return;
+  dropQueuedMoves(c);
+  flushScroll(c);
   transport.sendInput(c, "mousedown", { x, y, button, modifiers, clickCount }, src);
 }
 
 // See GlassClient.mouseUp.
 export function mouseUp(c: ClientCore, src: string, x: number, y: number, button: MouseButton = "left", modifiers = 0, clickCount = 1): void {
   if (!drops.allowed(c, src, "mouseup")) return;
+  dropQueuedMoves(c);
+  flushScroll(c);
   transport.sendInput(c, "mouseup", { x, y, button, modifiers, clickCount }, src);
 }
 
 // See GlassClient.scroll.
+//
+// Scroll goes on the reliable channel: a delta is relative, so a lost one
+// would be scroll distance gone. To keep that channel's packets few, the
+// first scroll in a 16 ms window goes at once and the rest of the window's
+// deltas are summed and sent at its end. A scroll with another source or
+// other modifiers sends the sum so far first.
 export function scroll(c: ClientCore, src: string, deltaY: number, deltaX = 0, modifiers = 0): void {
   if (!drops.allowed(c, src, "scroll")) return;
-  // sendInputFast, not sendInput - see mouseMove's own doc comment on the
-  // same fix. The engine accumulates scroll deltas
-  // server-side, so a dropped intermediate just means that one increment
-  // doesn't accumulate - already-tolerated loss, not a correctness issue.
-  transport.sendInputFast(c, "scroll", { deltaY, deltaX, modifiers }, src);
+  const p = c.scrollPending;
+  if (p && (p.src !== src || p.modifiers !== modifiers)) flushScroll(c);
+  const now = Date.now();
+  if (!c.scrollPending && now - c.lastScrollSendTime >= MOUSE_BATCH_INTERVAL_MS - MOUSE_BATCH_TOLERANCE_MS) {
+    transport.sendInput(c, "scroll", { deltaY, deltaX, modifiers }, src);
+    c.lastScrollSendTime = now;
+    return;
+  }
+  if (c.scrollPending) {
+    c.scrollPending.deltaY += deltaY;
+    c.scrollPending.deltaX += deltaX;
+    return;
+  }
+  c.scrollPending = { src, deltaY, deltaX, modifiers };
+  const wait = Math.max(0, MOUSE_BATCH_INTERVAL_MS - (now - c.lastScrollSendTime));
+  c.scrollTimer = c.timeout(() => {
+    c.scrollTimer = null;
+    flushScroll(c);
+  }, wait);
+}
+
+// flushScroll sends the deltas summed so far, if any.
+export function flushScroll(c: ClientCore): void {
+  if (c.scrollTimer !== null) {
+    c.clearTimeoutTracked(c.scrollTimer);
+    c.scrollTimer = null;
+  }
+  const p = c.scrollPending;
+  if (!p) return;
+  c.scrollPending = null;
+  transport.sendInput(c, "scroll", { deltaY: p.deltaY, deltaX: p.deltaX, modifiers: p.modifiers }, p.src);
+  c.lastScrollSendTime = Date.now();
 }
 
 // See GlassClient.setViewport.

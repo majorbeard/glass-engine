@@ -104,8 +104,8 @@ describe("the owner", () => {
     source.scroll(10);
     source.navigate("https://example.com");
     source.refresh();
-    expect(inputs(reliable).map((m) => m.type)).toEqual(["mousedown", "refresh"]);
-    expect(inputs(fast).map((m) => m.type)).toEqual(["scroll"]);
+    expect(inputs(reliable).map((m) => m.type)).toEqual(["mousedown", "scroll", "refresh"]);
+    expect(inputs(fast).map((m) => m.type)).toEqual([]);
     expect(ws.sentOfType("navigate")).toHaveLength(1);
     expect(drops).not.toHaveBeenCalled();
     client.disconnect();

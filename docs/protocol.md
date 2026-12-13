@@ -616,9 +616,9 @@ that source's input.
 
 | `type` | `data` | |
 |---|---|---|
-| `mousemove` | `x, y`, `dragging` | Batched by the client at about 60 a second; sent at once while dragging. |
+| `mousemove` | `x, y`, `dragging` | A position, which the next replaces, so it may go on the unordered, no-retransmit channel (`frames-input-fast`). `@glass/client` sends at most one per 16 ms: the first in a window at once, and a pointer's last position at the window's end, dragging or not. A press or release drops a move still waiting, as it carries its own position. |
 | `mousedown`, `mouseup` | `x, y`, `button?`, `modifiers?`, `clickCount?` | `button` `"left"` (default), `"right"` or `"middle"`; `clickCount` the browser's own (1, 2, 3). |
-| `scroll` | `deltaY`, `deltaX?`, `modifiers?` | A real `wheel` event at the pointer. |
+| `scroll` | `deltaY`, `deltaX?`, `modifiers?` | A real `wheel` event at the pointer. A distance, which a lost message would take away, so it goes on the reliable channel (`frames-input`). `@glass/client` sends a 16 ms window's first at once and the sum of the rest at the window's end. |
 | `touchstart`, `touchmove` | `points: [{x, y, id}]` | Real touch events, at most 5 points. |
 | `touchend`, `touchcancel` | | |
 | `keydown`, `keyup` | `key`, `code`, `modifiers` | `modifiers`: Alt=1, Ctrl=2, Meta=4, Shift=8. |
@@ -632,7 +632,16 @@ that source's input.
 | `input_latency_report`, `clock_probe_reply`, `client_stats_report` | | Diagnostics, allowed for every connection. |
 
 Interaction inputs may carry `s`, a sequence number the client uses to
-match `InputFrame` to its own send times. Coordinates are CSS pixels of the
+match `InputFrame` to its own send times.
+
+Every input may carry `t`, the client's send time (epoch milliseconds, on
+its own clock), which `@glass/client` always sets. A `mousemove` or
+`touchmove` stamped earlier than the newest pointer event (a press, a
+release, a touch start or end, or another move) already received from the
+same connection for the same source has been overtaken, and is dropped
+without a report. A move more than 1 s behind is taken as the client's clock
+stepping back, and kept. Presses, releases and input without `t` are never
+dropped this way. Coordinates are CSS pixels of the
 streamed picture. Every number is range-checked; invalid input is dropped
 and reported (`InputDropped`, `invalid`).
 
