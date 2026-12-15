@@ -641,7 +641,21 @@ release, a touch start or end, or another move) already received from the
 same connection for the same source has been overtaken, and is dropped
 without a report. A move more than 1 s behind is taken as the client's clock
 stepping back, and kept. Presses, releases and input without `t` are never
-dropped this way. Coordinates are CSS pixels of the
+dropped this way.
+
+A `mousemove` or `touchmove` may also carry `after`, the `s` of the last
+`mousedown`, `mouseup`, `touchstart` or `touchend` its client sent for the
+same source; `@glass/client` sets it once it has sent one. Presses and
+releases go on the reliable channel and can wait for a resend while a later
+move on the unordered channel arrives first. A move whose `after` is newer
+than the newest press or release received from the same connection for that
+source is dropped without a report, so it is never applied with the button
+or touch state from before it. Nothing is lost: the press or release carries
+its own position. `s` is compared as an unsigned 32-bit count that wraps. A
+connection that has received no press or release for the source yet does not
+judge, and moves without `after` are not dropped this way.
+
+Coordinates are CSS pixels of the
 streamed picture. Every number is range-checked; invalid input is dropped
 and reported (`InputDropped`, `invalid`).
 
