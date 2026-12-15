@@ -356,17 +356,71 @@ describe("input", () => {
     client.disconnect();
   });
 
-  it("sends touchmove and scroll on the fast channel, other touches on the reliable one", async () => {
+  it("sends touchmove on the fast channel, other touches and scroll on the reliable one", async () => {
     const { client, reliable, fast, source } = await connected();
     const pts = [{ id: 1, x: 5, y: 6 }];
     source.dispatchTouch("touchstart", pts, 7);
     source.dispatchTouch("touchmove", pts, 7);
     source.dispatchTouch("touchend", [], 7, 1);
     source.scroll(120, 0, 0);
-    expect(reliable.sent.map((m) => m.type)).toEqual(expect.arrayContaining(["touchstart", "touchend"]));
+    expect(reliable.sent.map((m) => m.type)).toEqual(expect.arrayContaining(["touchstart", "touchend", "scroll"]));
     expect(reliable.sent.find((m) => m.type === "touchend").data).toMatchObject({ gestureId: 7, moveCount: 1 });
-    expect(fast.sent.map((m) => m.type)).toEqual(["touchmove", "scroll"]);
+    expect(reliable.sent.find((m) => m.type === "scroll")).toMatchObject({ data: { deltaY: 120, deltaX: 0, modifiers: 0 }, source: SRC });
+    expect(fast.sent.map((m) => m.type)).toEqual(["touchmove"]);
     expect(fast.sent.every((m) => m.source === SRC)).toBe(true);
+    client.disconnect();
+  });
+
+  it("sums the scroll deltas of a 16 ms window and sends none of them twice", async () => {
+    const { client, reliable, source } = await connected();
+    vi.useFakeTimers();
+    const scrolls = () => reliable.sent.filter((m) => m.type === "scroll").map((m) => [m.data.deltaY, m.data.deltaX]);
+    source.scroll(10, 1);
+    expect(scrolls()).toEqual([[10, 1]]); // the window's first goes at once
+    source.scroll(5, 2);
+    source.scroll(7, 3);
+    expect(scrolls()).toEqual([[10, 1]]);
+    vi.advanceTimersByTime(20);
+    expect(scrolls()).toEqual([[10, 1], [12, 5]]); // the rest, summed, at the window's end
+    vi.advanceTimersByTime(100);
+    expect(scrolls()).toEqual([[10, 1], [12, 5]]);
+    client.disconnect();
+  });
+
+  it("sends the summed scroll before a scroll with other modifiers, and before a press", async () => {
+    const { client, reliable, source } = await connected();
+    vi.useFakeTimers();
+    const sent = () => reliable.sent.filter((m) => ["scroll", "mousedown"].includes(m.type)).map((m) => [m.type, m.data.deltaY ?? null, m.data.modifiers ?? null]);
+    source.scroll(10);
+    source.scroll(5);
+    source.scroll(3, 0, 2); // ctrl: the plain 5 goes first
+    source.scroll(4, 0, 2);
+    source.mouseDown(1, 1); // the summed ctrl scroll goes before the press
+    expect(sent()).toEqual([["scroll", 10, 0], ["scroll", 5, 0], ["scroll", 7, 2], ["mousedown", null, 0]]);
+    client.disconnect();
+  });
+
+  it("sends a drag's last position when the pointer stops inside the window", async () => {
+    const { client, fast, source } = await connected();
+    vi.useFakeTimers();
+    source.mouseMove(1, 1, true); // the window's first goes at once
+    source.mouseMove(2, 2, true);
+    source.mouseMove(3, 3, true); // then the pointer stops
+    expect(fast.sent.map((m) => m.data.x)).toEqual([1]);
+    vi.advanceTimersByTime(20);
+    expect(fast.sent.map((m) => [m.data.x, m.data.dragging])).toEqual([[1, true], [3, true]]);
+    client.disconnect();
+  });
+
+  it("drops a move still waiting when the button is released", async () => {
+    const { client, reliable, fast, source } = await connected();
+    vi.useFakeTimers();
+    source.mouseMove(1, 1, true);
+    source.mouseMove(2, 2, true); // waiting for the window's end
+    source.mouseUp(2, 2);
+    vi.advanceTimersByTime(40);
+    expect(fast.sent.map((m) => m.data.x)).toEqual([1]);
+    expect(reliable.sent.find((m) => m.type === "mouseup")).toMatchObject({ data: { x: 2, y: 2 } });
     client.disconnect();
   });
 

@@ -706,10 +706,9 @@ export function sendInput(c: ClientCore, type: string, data: Record<string, unkn
 }
 
 // Mirrors sendInput exactly but targets fastDataChannel - used for
-// touchmove (see dispatchTouch), and since 2026-09-04 also mousemove/
-// scroll (see their own doc comments) - any input the backend already
-// coalesces server-side (overwrite-latest / accumulate-delta), where a
-// dropped or reordered intermediate is harmless. Deliberately no
+// touchmove (see dispatchTouch) and mousemove (see mouseMove): absolute
+// positions, where the next one replaces a dropped or reordered one. Not
+// for deltas or discrete input, which a drop would lose. Deliberately no
 // fallback to the reliable dataChannel if this one isn't open/ready:
 // silently dropping is the whole point of an unreliable channel, and
 // falling back would reintroduce the queuing-under-loss behavior this

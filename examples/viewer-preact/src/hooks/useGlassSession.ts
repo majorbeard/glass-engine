@@ -474,6 +474,9 @@ export function useGlassSession(notify: Notify) {
           ["mousedown", "keydown", "touchstart"].includes(drop.eventType)
         ) {
           notify({ message: "View only: you don't have control of this session", type: "info" });
+        } else if (drop.code === "invalid" && drop.eventType === "paste_text") {
+          // The engine takes a paste of up to 60 KiB.
+          notify({ message: "That paste is too long to send (60 KB at most)", type: "info" });
         }
       });
       // A refusal for now (the engine's viewer limit) comes just before the retry it causes, so the

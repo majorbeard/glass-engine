@@ -263,8 +263,8 @@ describe("GamepadInputController", () => {
   });
 
   // Real, live-found bug (2026-09-09 dogfooding): held-stick scrolling sent
-  // onScroll on every ~60Hz frame, blowing well past the backend's own
-  // "scroll" rate-limit bucket (1000/min, ~16.7/sec) and getting the excess
+  // onScroll on every ~60Hz frame, blowing past the engine's scroll rate
+  // limit at the time and getting the excess
   // silently dropped server-side - observed live as the whole session
   // appearing to freeze under sustained stick-held scrolling.
   it("throttles scroll sends well under the backend's rate limit, even under sustained full deflection", () => {
@@ -278,9 +278,7 @@ describe("GamepadInputController", () => {
     for (let t = 0; t < 3000; t += 16) raf.tick(t);
 
     const sendCount = (callbacks.onScroll as ReturnType<typeof vi.fn>).mock.calls.length;
-    // Backend budget over 3s at 1000/min is 50 - real margin is the point,
-    // not sitting right at the edge, so this should land closer to
-    // 3000/75 = 40.
+    // One send per 75 ms: about 3000/75 = 40.
     expect(sendCount).toBeLessThan(50);
     expect(sendCount).toBeGreaterThan(20); // still genuinely responsive, not over-throttled
     detach();

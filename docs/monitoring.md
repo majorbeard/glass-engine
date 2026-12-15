@@ -138,6 +138,10 @@ Labels take values from fixed lists only, never an address or a session ID.
 | `glass_sessions_degraded` | gauge | `reason` |
 | `glass_connections`, `glass_connections_limit` | gauge | `process` |
 | `glass_descriptors`, `glass_descriptors_limit` | gauge | `process` |
+| `glass_panics_recovered_total` | counter | `process`, `site`: where in the engine. Each one stopped the work it ran (a loop, a job, a callback); a session can be left half working. |
+| `glass_goroutines` | gauge | `process` |
+| `glass_heap_bytes` | gauge | `process`: live heap objects and those not yet collected |
+| `glass_memory_held_bytes` | gauge | `process`: memory the engine holds from the system and has not returned |
 | `glass_relay_up`, `glass_relay_restarts_total`, `glass_relay_allocations`, `glass_relay_allocations_limit` | gauge, counter | with the embedded relay |
 | `glass_relay_udp_dropped_total` | counter | `reason`: `over-limit`, `junk` |
 
@@ -149,6 +153,8 @@ Alerts worth having to start with:
   for: 2m
 - alert: GlassRelayRestarting
   expr: increase(glass_relay_restarts_total[15m]) > 2
+- alert: GlassPanicRecovered
+  expr: increase(glass_panics_recovered_total[15m]) > 0
 - alert: GlassStrangersRising
   expr: sum(rate(glass_refusals_total{stage="stranger"}[5m])) > 100
 ```

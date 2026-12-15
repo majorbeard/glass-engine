@@ -10,9 +10,9 @@
 // Single-controller only for v1 (the first one connected) - multi-controller
 // support is an open question in the design doc, not decided.
 
-// The engine's "scroll" rate-limit bucket is 1000/min (~16.7/sec). 75ms
-// (~13.3/sec) leaves real margin under that rather than sitting right at
-// the edge where normal timer jitter could still occasionally trip it.
+// A held stick sends at most one scroll per 75 ms (~13/sec): the engine
+// limits scroll events per client per minute and drops the excess, and the
+// stick's distance adds up between sends, so none is lost.
 const SCROLL_SEND_INTERVAL_MS = 75;
 
 // --- Mapping ---
@@ -132,8 +132,8 @@ export class GamepadInputController {
   // has no throttling of its own (built for sparse, human-timed wheel
   // notches, unlike mouseMove which already batches), and this
   // controller's ~60Hz poll loop was calling it on every single frame
-  // while a stick stayed deflected - up to 4x the backend's own "scroll"
-  // rate-limit bucket (1000/min = ~16.7/sec), so the server started dropping the excess outright,
+  // while a stick stayed deflected - over the engine's scroll rate limit
+  // at the time, so the server started dropping the excess outright,
   // observed live as the whole engine appearing to "brick" under sustained
   // stick-held scrolling before eventually recovering.
   private pendingScrollX = 0;

@@ -93,8 +93,8 @@ export class ClientCore {
   pc: RTCPeerConnection | null = null;
   ws: WebSocket | null = null;
   dataChannel: RTCDataChannel | null = null;
-  // "frames-input-fast" - unordered, zero-retransmit, carries only
-  // touchmove (see sendInputFast/dispatchTouch). Backend-created like
+  // "frames-input-fast" - unordered, zero-retransmit, carries touchmove and
+  // mousemove (see sendInputFast). Backend-created like
   // dataChannel above; never sends anything back on it, receive side is
   // unused here on purpose - see setupDataChannel's absence for this one.
   fastDataChannel: RTCDataChannel | null = null;
@@ -257,6 +257,12 @@ export class ClientCore {
   mouseEventQueue: Array<{ x: number; y: number; dragging: boolean; src: string }> =
     [];
   lastMouseSendTime = 0;
+
+  // Scroll summing (input.ts, scroll): the deltas waiting for their window's
+  // end, and the timer that sends them.
+  scrollPending: { src: string; deltaY: number; deltaX: number; modifiers: number } | null = null;
+  scrollTimer: ReturnType<typeof setTimeout> | null = null;
+  lastScrollSendTime = 0;
 
   // Stats sampling state.
   lastStatsSample: { time: number; bytesReceived: number } | null =
