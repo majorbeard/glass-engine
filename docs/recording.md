@@ -78,7 +78,8 @@ Links and session tickets can't start a recording. A session whose members
 publish can't be recorded in this release; that comes in a later one.
 
 A recording stops when asked, when its session ends, or at a limit: its size,
-its length, or under 512 MB free on its disk. `stopReason` says which.
+its length, or under 512 MB free on its disk. `stopReason` says which;
+`internal_error` means an error inside Glass stopped it, and the engine went on.
 
 Fetch the file once it has stopped, range requests included:
 

@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
+import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
@@ -45,6 +46,8 @@ import com.getcapacitor.BridgeActivity;
 // camera-then-mic sequentially, avoids a second interruption once the
 // user's already past the first prompt.
 public class MainActivity extends BridgeActivity {
+    private static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+
     private final ActivityResultLauncher<String[]> requestMediaPermissions =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grantResults -> {
                 // No action needed here - once granted, the camera/mic open
@@ -57,6 +60,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         java.util.List<String> missing = new java.util.ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -76,6 +80,15 @@ public class MainActivity extends BridgeActivity {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        // Android 17 (API 37) gates every connection to a LAN address -
+        // the WebView's fetch, WebSocket and WebRTC traffic included -
+        // behind this runtime permission. Without it a Glass server on
+        // the same network is unreachable.
+        if (Build.VERSION.SDK_INT >= 37
+                && ContextCompat.checkSelfPermission(this, LOCAL_NETWORK)
+                != PackageManager.PERMISSION_GRANTED) {
+            missing.add(LOCAL_NETWORK);
         }
         if (!missing.isEmpty()) {
             requestMediaPermissions.launch(missing.toArray(new String[0]));

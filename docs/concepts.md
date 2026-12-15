@@ -198,7 +198,10 @@ connection that ends without a deliberate close as **lost, not finished**:
 - Video arrives as a normal WebRTC video track, one per source, in the
   session's codec: H.264 by default, VP8 or AV1 where the operator enables
   them (`codec` when making a browser source; `GET /v1/info` lists what the
-  host serves). A publisher sends what the session takes.
+  host serves). A session whose members publish (a camera, a screen, a
+  call) has no codec of its own: it takes the engine's one relay codec, VP8
+  when the engine's default is VP8, else H.264, never AV1. A publisher must
+  offer it, or its track is refused (`codec_mismatch`).
   A browser that can't play that codec still joins: it gets everything but
   the video, and the app is told (`codecUnsupported` in `@glass/client`).
 - Audio, when present, is an Opus track, again one per source.

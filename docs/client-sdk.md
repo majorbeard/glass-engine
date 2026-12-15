@@ -190,7 +190,7 @@ returns a `GlassPublication`. See [Publishing](sources/producers.md).
 | `kind`, `track`, `mid()` | What it publishes, and its line in the connection. |
 | `stop()` | Unpublish: its source ends for everyone. |
 | `getStats()`, `getStatsReport()` | Bytes, packets, frames and size sent; or the browser's full sender statistics. |
-| `refused(reason)` event | Glass did not take it: `not_allowed` (the link may not publish that kind), `codec_mismatch`, `invalid`, or `negotiation_failed` (this connection can't be changed any more). The publication has ended. |
+| `refused(reason)` event | Glass did not take it: `not_allowed` (the link may not publish that kind), `codec_mismatch` (this browser can't send the engine's relay codec: H.264, or VP8 where the engine's default is VP8), `invalid`, or `negotiation_failed` (this connection can't be changed any more). The publication has ended. |
 | `layers(rids)` event | Simulcast: the layers Glass asked for. |
 | `silent` event | A microphone sending only silence, checked once as it is published. |
 

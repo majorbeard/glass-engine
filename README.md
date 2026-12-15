@@ -273,6 +273,12 @@ What is being built next. None of it exists yet, and there are no dates.
 - `examples/producer-capacitor/`: an Android app that publishes the phone's
   camera and microphone and shares a watch link.
 - `examples/call-capacitor/`: an Android app for two-party calls.
+
+  Both phone apps are built on Capacitor 9: Node.js 24 or newer, Android
+  Studio 2026.1.4 or newer (Android SDK 37), and phones on Android 8.0 or
+  newer. Run `npm install`, then `npm run cap:sync` and `npx cap open android`
+  in the app's directory. On Android 17 and newer, allow the local network
+  permission, or the app can't reach a Glass server on your LAN.
 - `examples/compose/`: the engine and `glass gate` on one host, with Docker
   Compose: see [getting-started.md](docs/getting-started.md#7-on-a-server-the-engine-and-glass-gate).
 - `examples/quickstart/`: the single-page publish and call examples used by
