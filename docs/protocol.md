@@ -264,7 +264,7 @@ any time.
 | Method | Path | |
 |---|---|---|
 | `GET` | `/healthz` | Liveness. |
-| `GET` | `/readyz` | `200` when a pooled browser answers, `503` otherwise. Also reports free disk space (informational). |
+| `GET` | `/readyz` | `200` when a pooled browser answers, `503` otherwise. Also reports free disk space (informational). `stoppedLoops` appears, with `503`, once an internal error has stopped a part of the engine every session depends on; it stays until the engine restarts. |
 | `GET` | `/v1/info` | Sessions, capacity, license tier, `protocolVersion`, the codecs this engine serves, its build and Chrome, its security settings, and `pressure`: what it refused and dropped over the last minute. |
 | `GET` | `/v1/metrics` | The same in Prometheus text format. API token only. |
 | `POST` | `/v1/tickets` | Redeem a session ticket (below). |
@@ -280,7 +280,7 @@ take the API token only.
 | Method | Path | |
 |---|---|---|
 | `GET` | `/v1/recordings` | Every recording, newest first. |
-| `GET` | `/v1/recordings/{id}` | `{id, sessionId, sessionKind, videoCodec, audio, file, timeline, startedAt, stoppedAt?, stopReason?, bytes, durationMs, gaps, active}`. `stopReason`: `api`, `session_closed`, `max_size`, `max_duration`, `disk_low`, `write_error`, `shutdown` or `interrupted`. |
+| `GET` | `/v1/recordings/{id}` | `{id, sessionId, sessionKind, videoCodec, audio, file, timeline, startedAt, stoppedAt?, stopReason?, bytes, durationMs, gaps, active}`. `stopReason`: `api`, `session_closed`, `max_size`, `max_duration`, `disk_low`, `write_error`, `internal_error`, `shutdown` or `interrupted`. |
 | `GET` | `/v1/recordings/{id}/file` | The media, `video/webm` or `video/x-matroska`, with range requests. `409` while it runs. |
 | `GET` | `/v1/recordings/{id}/timeline` | Its timeline (below), `application/x-ndjson`, also while it runs. |
 | `DELETE` | `/v1/recordings/{id}` | Delete it. `204`; `409` while it runs. |

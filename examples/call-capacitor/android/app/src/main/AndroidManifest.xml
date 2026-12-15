@@ -15,7 +15,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -96,4 +96,9 @@
          setContentIntent (StreamingForegroundService's tap-to-reopen
          action) on API 33+. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 17 (API 37) blocks connections to devices on the local
+         network unless the app holds this runtime permission, and a
+         self-hosted Glass server on the same LAN is this app's normal
+         target. MainActivity.onCreate requests it on API 37+. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 </manifest>

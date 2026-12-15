@@ -4,7 +4,7 @@ This guide runs Glass on your own machine and tries all three sources: a
 hosted browser, a relay stream from your camera, and a call. It takes about
 ten minutes.
 
-You need Docker and Node.js 18 or newer.
+You need Docker and Node.js 24 or newer.
 
 ## 1. Start Glass
 

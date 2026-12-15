@@ -153,7 +153,11 @@ volumes:
   has its certificate). The image's own health check uses
   `/readyz`, and counts failures only after a 15-minute start period, to
   allow for a first start's downloads on a slow link; it reports healthy as
-  soon as a check passes.
+  soon as a check passes. If an internal error stops a part of the engine
+  every session depends on (its TLS listener, the embedded relay's
+  supervision, certificate renewal), `/readyz` returns `503` with
+  `stoppedLoops` naming it, and stays so until the engine restarts: restart
+  the container on it.
 - **Third-party notices** are in the image at
   `/usr/share/doc/glass/THIRD_PARTY_NOTICES`, which says where each one is.
 - **Upgrading.** Pull the new tag and recreate the container with the same
