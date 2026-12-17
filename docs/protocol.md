@@ -93,8 +93,10 @@ source's options:
 
 - `url`: a page to open. It is checked by the navigation rules before
   anything is made (a refused URL is `400` `navigation_not_allowed`), and
-  opened after the answer: the answer does not wait for the page to load, and
-  a page that fails to load is reported as any navigation's failure is.
+  opened after the answer: the answer does not wait for the page to load. A
+  page that fails to load (an HTTP error with no body, a refused connection)
+  shows Chrome's own error page, which is streamed and can be navigated on
+  from, as any failed navigation's is.
 - `codec`: `"h264"`, `"vp8"` or `"av1"`, fixed for its life; absent, the
   engine's default. A session's pictures share one codec. A codec the engine
   cannot serve (`GET /v1/info`'s `codecs`) is refused, never served as
