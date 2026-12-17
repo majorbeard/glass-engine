@@ -28,7 +28,7 @@ publish and control. Everything you do to a source names it. See
 | `POST /v1/sessions/{id}/input`, `/page/…`, `/downloads/{guid}`, `/upload` | The same under the source: `/v1/sessions/{id}/sources/{sourceId}/input`, `/page/…`, `/downloads/{guid}`, `/upload` |
 | `POST /v1/recordings/{id}/play` answering a `signalingUrl`; `/v1/playback-sessions/{id}/…` | The same route answers a session with one `playback` source, under `/v1/sessions/{id}`; its controls are `POST /v1/sessions/{id}/sources/{sourceId}/control` |
 | A ticket's `watchUrls` | `watchLinks`, each a link |
-| A `url` on create waited for the page to load, and a load failure was a `400` | The URL is checked first (a refused one is still `400 navigation_not_allowed`), then the answer, then the page loads; a load failure is reported as any navigation's |
+| A `url` on create waited for the page to load, and a load failure was a `400` | The URL is checked first (a refused one is still `400 navigation_not_allowed`), then the answer, then the page loads; a page that fails to load shows Chrome's error page, streamed and navigable |
 | — | New: `POST /v1/sessions/{id}/sources` and `DELETE …/sources/{sourceId}` add and remove a browser while the session runs |
 
 ## Signaling
