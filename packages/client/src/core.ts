@@ -253,6 +253,10 @@ export class ClientCore {
   // close() clears it like every other timer.
   disconnectedGraceTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // The input number of the last press or release sent, per source ("" for
+  // none named): each move names it as `after` (transport.ts).
+  lastPointerEdge = new Map<string, number>();
+
   // Mouse-move batching.
   mouseEventQueue: Array<{ x: number; y: number; dragging: boolean; src: string }> =
     [];

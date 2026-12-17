@@ -690,6 +690,9 @@ export function answerClockProbe(c: ClientCore, transport: "datachannel" | "sign
   }
 }
 
+// Presses and releases: a move names the last one sent before it (`after`).
+const POINTER_EDGES = new Set(["mousedown", "mouseup", "touchstart", "touchend"]);
+
 // source names the session source the input is for (protocol v3); "" sends
 // none, for what is about no source (telemetry).
 export function sendInput(c: ClientCore, type: string, data: Record<string, unknown>, source = ""): void {
@@ -700,6 +703,7 @@ export function sendInput(c: ClientCore, type: string, data: Record<string, unkn
   try {
     const s = c.inputLatency.number(type);
     dc.send(JSON.stringify({ type, data: { ...data, t: Date.now(), ...(s === undefined ? {} : { s }) }, ...(source ? { source } : {}) }));
+    if (s !== undefined && POINTER_EDGES.has(type)) c.lastPointerEdge.set(source, s);
   } catch {
     // drop on transient send failure
   }
@@ -713,12 +717,19 @@ export function sendInput(c: ClientCore, type: string, data: Record<string, unkn
 // silently dropping is the whole point of an unreliable channel, and
 // falling back would reintroduce the queuing-under-loss behavior this
 // exists to avoid.
+//
+// `after` names the last press or release sent for the source. Those go on
+// the ordered channel and can be held for a resend while a later move on this
+// one arrives first; Glass drops a move whose press or release it hasn't
+// received, so the move is never applied with the button state from before
+// it. See docs/protocol.md.
 export function sendInputFast(c: ClientCore, type: string, data: Record<string, unknown>, source = ""): void {
   const dc = c.fastDataChannel;
   if (!dc || dc.readyState !== "open") return;
   try {
     const s = c.inputLatency.number(type);
-    dc.send(JSON.stringify({ type, data: { ...data, t: Date.now(), ...(s === undefined ? {} : { s }) }, ...(source ? { source } : {}) }));
+    const after = c.lastPointerEdge.get(source);
+    dc.send(JSON.stringify({ type, data: { ...data, t: Date.now(), ...(s === undefined ? {} : { s }), ...(after === undefined ? {} : { after }) }, ...(source ? { source } : {}) }));
   } catch {
     // drop on transient send failure
   }

@@ -424,6 +424,25 @@ describe("input", () => {
     client.disconnect();
   });
 
+  it("names the last press or release on each move", async () => {
+    const { client, reliable, fast, source } = await connected();
+    let now = 10_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    source.mouseDown(1, 1);
+    now += 20;
+    source.mouseMove(2, 2, true);
+    source.mouseUp(2, 2);
+    now += 20;
+    source.mouseDown(5, 5);
+    now += 20;
+    source.mouseMove(6, 6, true);
+    const s = (type: string) => reliable.sent.filter((m) => m.type === type).map((m) => m.data.s);
+    const [down1, down2] = s("mousedown");
+    expect(fast.sent.map((m) => [m.data.x, m.data.after])).toEqual([[2, down1], [6, down2]]);
+    expect(down2).toBeGreaterThan(s("mouseup")[0]);
+    client.disconnect();
+  });
+
   it("batches hover moves and sends only the latest", async () => {
     const { client, fast, source } = await connected();
     vi.useFakeTimers();
